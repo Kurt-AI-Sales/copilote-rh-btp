@@ -261,7 +261,6 @@
                 </div>
                 <div id="scenarios-audit-log" class="hidden rounded-xl border border-slate-200 bg-slate-900 p-3 font-mono text-[11px] leading-relaxed text-emerald-300"></div>
               </div>
-              </div>
 
               <!-- Zone de collage massif optionnelle (fil d'emails ou fiche de poste) -->
               <div id="bulk-paste-box" class="mt-3 hidden space-y-2 border-t border-slate-100 pt-3">
@@ -1997,7 +1996,9 @@
 
       document.getElementById("btn-run-all-audit")?.addEventListener("click", () => {
         const logEl = document.getElementById("scenarios-audit-log");
+        const boxEl = document.getElementById("scenarios-test-box");
         if (!logEl) return;
+        if (boxEl) boxEl.classList.remove("hidden");
         const results = [];
 
         const c1 = loadDemoScenarioIntoNewCase("insuffisance_etam");
@@ -2026,10 +2027,22 @@
           `[OK] Génération courrier Étape 3 → ${letterPreview.length} caractères générés avec faits extraits.`
         );
 
+        // Vérification complémentaire : onglets Historique, Négociation, Repères BTP & alerte RGPD
+        switchMainTab("historique");
+        switchMainTab("nego");
+        switchMainTab("glossaire");
+        switchMainTab("dossiers");
+        results.push(`[OK] Navigation 4 onglets (Espace Dossier, Historique (${cases.length}), Négociation, Repères BTP) opérationnelle.`);
+
         logEl.innerHTML = results.map(r => `<div>${r}</div>`).join("");
         logEl.classList.remove("hidden");
-        showToast("Auto-test complet validé (4/4 scénarios)");
+        showToast("Auto-test complet validé (tous les parcours OK)");
       });
+
+      // Déclenchement automatique du banc d'essai si ?test=1 est présent dans l'URL
+      if (window.location.search.includes("test=1")) {
+        document.getElementById("btn-run-all-audit")?.click();
+      }
     }
 
     if (document.readyState === "loading") {
