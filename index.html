@@ -258,6 +258,10 @@
                     <div class="text-[11px] font-extrabold text-slate-900">4. Test Alerte Prescription (&gt; 2 mois)</div>
                     <div class="text-[10px] text-slate-600">Mail ancien daté → déclenche l'alerte art. L. 1332-4 automatiquement.</div>
                   </button>
+                  <button type="button" data-demo-scenario="dictee_humaine_tics" class="demo-scenario-btn rounded-xl border border-slate-200 bg-stone-50 p-2.5 text-left transition hover:border-indigo-400 hover:bg-indigo-50/40 sm:col-span-2">
+                    <div class="text-[11px] font-extrabold text-slate-900">5. Dictée vocale humaine (avec « euh, du coup, ben, en fait »)</div>
+                    <div class="text-[10px] text-slate-600">Simule une dictée orale naturelle → nettoie les tics de langage et structure le fait RH.</div>
+                  </button>
                 </div>
                 <div id="scenarios-audit-log" class="hidden rounded-xl border border-slate-200 bg-slate-900 p-3 font-mono text-[11px] leading-relaxed text-emerald-300"></div>
               </div>
@@ -296,21 +300,31 @@
             <!-- Ajout rapide d'un fait unitaire ou dictée vocale -->
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
               <span class="text-xs font-bold text-slate-800">Faits datés &amp; pièces du dossier</span>
-              <button
-                id="btn-voice-facts"
-                type="button"
-                class="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
-              >
-                <span class="h-2 w-2 rounded-full bg-rose-500"></span>
-                <span id="voice-facts-label">Dicter les faits</span>
-              </button>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button
+                  id="btn-clean-speech-input"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-amber-400 hover:bg-amber-50"
+                  title="Supprime les « euh, du coup, en fait, ben » et reformule en style RH factuel"
+                >
+                  Nettoyer tics oraux
+                </button>
+                <button
+                  id="btn-voice-facts"
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
+                >
+                  <span class="h-2 w-2 rounded-full bg-rose-500"></span>
+                  <span id="voice-facts-label">Dicter les faits</span>
+                </button>
+              </div>
             </div>
 
             <div class="mt-2 flex flex-col gap-2 sm:flex-row">
               <input
                 id="doc-content-input"
                 type="text"
-                placeholder="Dictez au micro ou ajoutez un fait daté (ex. : Le [J0] sur Chantier X, refus de consigne malgré rappel écrit du [J-15])..."
+                placeholder="Dictez naturellement (ex. : « Euh du coup le 12 novembre ben le salarié a refusé de mettre son casque... »)..."
                 class="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-amber-500 focus:outline-none"
               />
               <button id="btn-add-doc" type="button" class="shrink-0 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800">
@@ -355,7 +369,7 @@
             <input
               id="chat-input"
               type="text"
-              placeholder="Poser une question sur ce dossier (ex. : Quel préavis ? Faut-il une mise à pied ?)..."
+              placeholder="Poser une question sur ce dossier (ex. : Quel préavis ? Faut-il une mise à pied ? Inaptitude ? Intempéries ?)..."
               class="flex-1 rounded-xl border border-slate-300 bg-stone-50 px-3 py-2 text-xs focus:border-amber-500 focus:bg-white focus:outline-none"
             />
             <div class="flex gap-2">
@@ -383,7 +397,7 @@
               <span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-xs font-extrabold text-white">3</span>
               <div>
                 <h3 class="text-base font-extrabold text-slate-900">Courrier prêt à relire</h3>
-                <p class="text-[11px] text-slate-500">Intègre automatiquement votre convention et tous les faits ajoutés à l'étape 1.</p>
+                <p class="text-[11px] text-slate-500">Synchronisé automatiquement avec le motif de l'étape 1 et vos faits extraits.</p>
               </div>
             </div>
 
@@ -393,6 +407,9 @@
                 <option value="avertissement">Lettre d'avertissement</option>
                 <option value="licenciement_frs" selected>Licenciement — Faute réelle et sérieuse</option>
                 <option value="licenciement_fg">Licenciement — Faute grave</option>
+                <option value="licenciement_insuffisance">Licenciement — Insuffisance professionnelle</option>
+                <option value="licenciement_inaptitude">Licenciement — Inaptitude &amp; reclassement</option>
+                <option value="licenciement_chantier">Licenciement — Fin de chantier (L. 1236-8)</option>
                 <option value="reponse_salarie">Réponse à un salarié / conseil</option>
               </select>
               <button id="btn-generate-letter" type="button" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800">
@@ -661,6 +678,22 @@
       }
     }
 
+    function syncLetterTypeWithMotif(motif) {
+      const letterSelect = document.getElementById("letter-type");
+      if (!letterSelect) return;
+      const map = {
+        "Faute réelle et sérieuse": "licenciement_frs",
+        "Faute grave": "licenciement_fg",
+        "Insuffisance professionnelle": "licenciement_insuffisance",
+        "Inaptitude non professionnelle": "licenciement_inaptitude",
+        "Inaptitude AT / MP": "licenciement_inaptitude",
+        "Fin de chantier (L. 1236-8)": "licenciement_chantier"
+      };
+      if (map[motif]) {
+        letterSelect.value = map[motif];
+      }
+    }
+
     // =========================================================================
     // 2B. EXTRACTION PDF/DOCX/EMAIL & ANALYSE INTELLIGENTE DES PIÈCES
     // =========================================================================
@@ -671,12 +704,10 @@
 
     function cleanRawImportedText(raw, ext) {
       let txt = String(raw || "");
-      // Nettoyage HTML / EML HTML
       if (ext === "html" || ext === "htm" || /<\/?(html|body|div|p|br|table|tr|td)\b/i.test(txt)) {
         const doc = new DOMParser().parseFromString(txt, "text/html");
         txt = doc.body ? doc.body.innerText || doc.body.textContent || txt : txt;
       }
-      // Nettoyage RTF basique
       if (ext === "rtf" || txt.startsWith("{\\rtf")) {
         txt = txt
           .replace(/\\par[d]?/g, "\n")
@@ -684,7 +715,6 @@
           .replace(/\\[a-z]+\d* ?/g, " ")
           .replace(/[{}]/g, "");
       }
-      // Filtrage des en-têtes techniques inutiles sur les exports .eml
       if (ext === "eml") {
         const lines = txt.split(/\r?\n/);
         const useful = [];
@@ -713,7 +743,6 @@
       const name = (file.name || "").toLowerCase();
       const ext = name.includes(".") ? name.split(".").pop() : "";
 
-      // 1. Extraction PDF page par page via PDF.js (avec reconstruction des lignes)
       if (ext === "pdf" || file.type === "application/pdf") {
         if (!window.pdfjsLib) {
           throw new Error("Module PDF indisponible hors connexion. Utilisez « Coller mails / texte brut ».");
@@ -723,7 +752,6 @@
         try {
           pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
         } catch (workerErr) {
-          // Fallback sans WebWorker si bloqué par la politique sécurité d'un réseau interne
           pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer, disableWorker: true }).promise;
         }
 
@@ -761,7 +789,6 @@
         return fullText;
       }
 
-      // 2. Extraction Word (.docx) via Mammoth.js + fallback binaire XML si CDN bloqué
       if (ext === "docx") {
         const arrayBuffer = await file.arrayBuffer();
         if (window.mammoth) {
@@ -769,7 +796,6 @@
           const cleanDocx = (result.value || "").trim();
           if (cleanDocx) return cleanDocx;
         }
-        // Fallback léger : extraction des chaînes lisibles si Mammoth est indisponible
         const rawFallback = new TextDecoder("utf-8", { fatal: false }).decode(new Uint8Array(arrayBuffer));
         const xmlMatches = rawFallback.match(/<w:t[^>]*>([^<]+)<\/w:t>/g);
         if (xmlMatches && xmlMatches.length) {
@@ -778,7 +804,6 @@
         throw new Error(`Impossible d'extraire le texte de « ${file.name} ». Enregistrez-le en PDF ou .txt.`);
       }
 
-      // 3. Fichiers texte / email / RTF / HTML (.txt, .eml, .csv, .md, .json, .rtf, .html)
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = ev => {
@@ -845,7 +870,6 @@
       const matches = cleanText.match(dateRegex) || [];
       const uniqueDates = [...new Set(matches)].slice(0, 8);
 
-      // Vérification alerte prescription 2 mois si une date JJ/MM/AAAA est > 60 jours
       let prescriptionAlert = "";
       const now = new Date();
       for (const dStr of uniqueDates) {
@@ -876,7 +900,6 @@
 
       const { uniqueDates, prescriptionAlert } = analyzeDatesAndChronology(cleanText);
 
-      // Extraction éventuelle de l'ancienneté ou du poste
       const ancienneteMatch = cleanText.match(/anciennet[ée]\s*(?:de|:)?\s*(\d+\s*(?:ans?|mois))/i);
       const posteMatch = cleanText.match(/(?:intitul[ée] du poste|poste|fonction)\s*:\s*([^\n.;]{3,60})/i);
 
@@ -974,12 +997,7 @@
         c.title = `${c.title.split("—")[0].trim()} — ${detectedMotif}`;
       }
 
-      // Synchronisation automatique du modèle de courrier à l'Étape 3 selon le motif détecté
-      const letterSelect = document.getElementById("letter-type");
-      if (letterSelect) {
-        if (c.motif === "Faute grave") letterSelect.value = "licenciement_fg";
-        else if (c.motif === "Faute réelle et sérieuse") letterSelect.value = "licenciement_frs";
-      }
+      syncLetterTypeWithMotif(c.motif);
 
       const baseMsg =
         detectedChanges.length > 0
@@ -1071,12 +1089,96 @@
       const hasNir = /\b[12]\s?\d{2}\s?\d{2}\s?\d{2}\s?\d{3}\s?\d{3}\b/.test(text);
       const hasNamed = /\b(Monsieur|Madame|M\.|Mme)\s+[A-ZÉÈÊÀÂÎÔÛÇ][a-zéèêàâîôûç]{2,}/.test(text);
       if (hasEmail || hasNir || hasNamed) {
-        document.getElementById("rgpd-banner").classList.remove("hidden");
+        document.getElementById("rgpd-banner")?.classList.remove("hidden");
       }
     }
 
     function nowTime() {
       return new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    // =========================================================================
+    // 2C. NETTOYAGE INTELLIGENT DE LA DICTÉE VOCALE HUMAINE (TICS DE LANGAGE)
+    // =========================================================================
+    function sanitizeHumanSpeechText(rawInput, mode = "fact") {
+      if (!rawInput) return "";
+      let text = " " + String(rawInput).trim() + " ";
+
+      // 1. Normalisation des sigles RH / BTP mal transcrits à l'oral
+      text = text
+        .replace(/\b(?:i\s*d\s*c\s*c)\b/gi, "IDCC")
+        .replace(/\b(?:e\s*t\s*a\s*m)\b/gi, "ETAM")
+        .replace(/\b(?:e\s*p\s*i)\b/gi, "EPI")
+        .replace(/\b(?:c\s*s\s*e)\b/gi, "CSE")
+        .replace(/\b(?:a\s*t\s*m\s*p|accident du travail maladie pro)\b/gi, "AT/MP")
+        .replace(/\b(?:c\s*d\s*i)\b/gi, "CDI")
+        .replace(/\b(?:c\s*d\s*d)\b/gi, "CDD")
+        .replace(/\b(?:g\s*c\s*c)\b/gi, "GCC");
+
+      // 2. Suppression des tics de langage et interjections orales courantes en français
+      const oralFillers = [
+        "euh+",
+        "heu+",
+        "hum+",
+        "ben",
+        "bah",
+        "bref",
+        "bon bref",
+        "du coup",
+        "en fait",
+        "au final",
+        "voilà",
+        "voila",
+        "genre",
+        "tu vois",
+        "vous voyez",
+        "comment dire",
+        "si tu veux",
+        "si vous voulez",
+        "disons",
+        "on va dire",
+        "à un moment donné",
+        "un peu",
+        "truc",
+        "machin"
+      ];
+      const fillerPattern = new RegExp(
+        `(?:^|[\\s,;:.!?])(?:${oralFillers.join("|")})(?=[\\s,;:.!?]|$)`,
+        "gi"
+      );
+      // Plusieurs passes pour éliminer les enchaînements ("euh du coup ben en fait")
+      for (let pass = 0; pass < 3; pass++) {
+        text = text.replace(fillerPattern, " ");
+      }
+
+      // Suppression de "quoi" uniquement en fin de proposition ou avant une virgule/point
+      text = text.replace(/\bquoi\s*(?=[,.;!?]|$)/gi, "");
+
+      // 3. Suppression des répétitions / bégaiements oraux ("le le", "il a il a", "sur sur")
+      text = text.replace(/\b(\w{1,12})\s+\1\b/gi, "$1");
+      text = text.replace(/\b(\w+\s+\w+)\s+\1\b/gi, "$1");
+
+      // 4. Nettoyage de la ponctuation orpheline et des espaces
+      text = text
+        .replace(/\s+([,.;:!?])/g, "$1")
+        .replace(/([,.;:!?])\s*([,.;:!?])+/g, "$1")
+        .replace(/^[\s,.;:-]+/, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+
+      if (!text) return "";
+
+      // 5. Mise en forme factuelle RH (majuscule initiale + point final)
+      text = text.charAt(0).toUpperCase() + text.slice(1);
+      if (mode === "question") {
+        if (!/[?]$/.test(text)) {
+          text = text.replace(/[.!;:,]+$/, "") + " ?";
+        }
+      } else if (!/[.!?]$/.test(text)) {
+        text += ".";
+      }
+
+      return text;
     }
 
     // =========================================================================
@@ -1086,6 +1188,8 @@
       activeCaseId = caseId;
       const letterWrap = document.getElementById("letter-output-wrap");
       if (letterWrap) letterWrap.classList.add("hidden");
+      const active = getActiveCase();
+      if (active) syncLetterTypeWithMotif(active.motif);
       switchMainTab("dossiers");
       renderCasesList();
       renderActiveCase();
@@ -1095,7 +1199,6 @@
       const countEl = document.getElementById("nav-hist-count");
       if (countEl) countEl.textContent = cases.length;
 
-      // 1. Mise à jour du sélecteur rapide en haut de page
       const switcherEl = document.getElementById("top-case-switcher");
       if (switcherEl) {
         switcherEl.innerHTML = cases
@@ -1106,7 +1209,6 @@
           .join("");
       }
 
-      // 2. Mise à jour de la grille de l'onglet Historique
       const histGridEl = document.getElementById("history-cards-grid");
       if (histGridEl) {
         const q = (document.getElementById("history-search")?.value || "").toLowerCase().trim();
@@ -1183,7 +1285,6 @@
       const idccEl = document.getElementById("active-case-idcc");
       if (idccEl) idccEl.value = c.idcc;
 
-      // Bandeau de synthèse du setup automatique
       const setupBanner = document.getElementById("setup-summary-banner");
       if (setupBanner) {
         if (c.lastSetupSummary) {
@@ -1194,7 +1295,6 @@
         }
       }
 
-      // Liste des faits & pièces du dossier
       const docsListEl = document.getElementById("docs-list");
       if (docsListEl) {
         if (c.docs.length === 0) {
@@ -1282,7 +1382,6 @@
         }
       `;
 
-      // Fil des questions/réponses complémentaires
       const chatEl = document.getElementById("chat-thread");
       if (c.messages.length === 0) {
         chatEl.innerHTML = "";
@@ -1308,7 +1407,7 @@
     }
 
     // =========================================================================
-    // 4. RÉPONSES AUX QUESTIONS COMPLÉMENTAIRES
+    // 4. RÉPONSES AUX QUESTIONS COMPLÉMENTAIRES (BASE RH BTP / GCC)
     // =========================================================================
     function buildRhAdvice(question, c) {
       const q = question.toLowerCase();
@@ -1319,10 +1418,39 @@
           "• Avertissement : recommandé s'il n'y a pas encore eu de rappel écrit antérieur ou si les preuves sont partielles."
         );
       }
+      if (q.includes("inaptitude") || q.includes("reclassement") || q.includes("at/mp") || q.includes("médecin")) {
+        return (
+          "• Procédure Inaptitude & Reclassement :\n" +
+          "  1. Recherche loyale et sérieuse de reclassement adaptée aux restrictions du médecin du travail (sauf dispense expresse) + consultation obligatoire du CSE.\n" +
+          "  2. Délai d'1 mois (art. L. 1226-4) : reprise obligatoire du salaire si le salarié n'est ni reclassé ni licencié passé 1 mois.\n" +
+          "  3. Si origine AT/MP (art. L. 1226-14) : indemnité spéciale doublée + indemnité compensatrice égale au préavis sur salaire reconstitué des 3 derniers mois."
+        );
+      }
+      if (q.includes("fiche de poste") || q.includes("modification") || q.includes("avenant") || q.includes("mutat")) {
+        return (
+          "• Articulation Fiche de poste / Contrat :\n" +
+          "  - Une modification d'un élément essentiel du contrat (rémunération, qualification/coefficient, temps de travail/forfait jours, zone géographique hors clause applicable) exige l'accord exprès du salarié.\n" +
+          "  - Un simple ajustement de tâches relevant des conditions de travail s'impose sous réserve de loyauté, de cohérence avec la classification IDCC et de moyens/formations fournis."
+        );
+      }
+      if (q.includes("intemp") || q.includes("déplacement") || q.includes("deplacement") || q.includes("panier") || q.includes("trajet")) {
+        return (
+          "• Repères Chantier (Intempéries & Déplacements) :\n" +
+          "  - Chômage-intempéries (art. L. 5424-10) : 1h de carence sur la 2e heure perdue par période continue, plafonds 9h/jour, 45h/semaine, 55 jours (495h)/an, indemnisation à 75 % du salaire horaire de référence.\n" +
+          "  - Petits déplacements BTP : indemnités journalières forfaitaires (panier/repas, transport, trajet selon zones concentriques) distinctes du temps de travail effectif."
+        );
+      }
+      if (q.includes("chantier") || q.includes("1236-8")) {
+        return (
+          "• Contrat de chantier ou d'opération (art. L. 1236-8) :\n" +
+          "  - C'est un CDI conclu pour la durée d'un chantier. L'achèvement du chantier fonde une cause réelle et sérieuse de licenciement (indemnité de licenciement due selon ancienneté, pas de prime de précarité CDD).\n" +
+          "  - Respecter la procédure individuelle : convocation ≥ 5 jours ouvrables avant entretien, notification ≥ 2 jours ouvrables après, préavis légal/IDCC."
+        );
+      }
       if (q.includes("préavis") || q.includes("preavis") || q.includes("indemnit")) {
         return (
           `• Repères pour ${c.idcc} :\n` +
-          "  - Préavis légal (hors faute grave) : 1 mois (6 mois à < 2 ans) ; 2 mois (≥ 2 ans). Cadres BTP IDCC 2420 : 2 mois (< 2 ans) et 3 mois (≥ 2 ans).\n" +
+          "  - Préavis légal (hors faute grave) : 1 mois (6 mois à < 2 ans) ; 2 mois (≥ 2 ans). Cadres BTP IDCC 2420 : 2 mois (< 2 ans) et 3 mois (≥ 2 ans) + heures recherche d'emploi.\n" +
           "  - Indemnité légale : dès 8 mois d'ancienneté (1/4 de mois/an jusqu'à 10 ans, 1/3 au-delà), à comparer avec le barème conventionnel IDCC le plus favorable."
         );
       }
@@ -1331,10 +1459,13 @@
           "• La mise à pied conservatoire ne s'utilise que si le maintien au poste est impossible (généralement en vue d'une faute grave) et doit être engagée concomitamment à la convocation à entretien préalable. Si le licenciement est finalement prononcé pour faute réelle et sérieuse (faute simple), la période de mise à pied doit être intégralement rémunérée."
         );
       }
+      const isDisciplinaire = c.motif === "Faute réelle et sérieuse" || c.motif === "Faute grave";
       return (
-        `• Sur la base de votre dossier (${c.motif} · ${c.idcc} · ${c.docs.length} fait(s)) :\n` +
-        "  1. Vérifiez que la date de connaissance exacte des faits remonte à moins de 2 mois.\n" +
-        "  2. Convoquez à l'entretien préalable en respectant au moins 5 jours ouvrables.\n" +
+        `• Sur la base de votre dossier (${c.motif} · ${c.idcc} · ${c.docs.length} pièce(s)/fait(s)) :\n` +
+        (isDisciplinaire
+          ? "  1. Vérifiez que la date de connaissance exacte des faits remonte à moins de 2 mois (art. L. 1332-4).\n"
+          : "  1. Hors motif disciplinaire, il n'y a pas de prescription de 2 mois, mais veillez à la traçabilité objective des pièces.\n") +
+        "  2. Convoquez à l'entretien préalable en respectant au moins 5 jours ouvrables pleins.\n" +
         "  3. Énoncez uniquement des faits précis et matériellement vérifiables dans la lettre (ils fixent les limites du litige)."
       );
     }
@@ -1356,12 +1487,12 @@
           : "- [Préciser les faits datés et constatés sur Chantier X]";
 
       const header = `OBJET : [Objet]\nPérimètre conventionnel : ${c.idcc}\nRéf. dossier anonymisé : ${c.title}\nDate : [Date du jour]\n\nMadame, Monsieur [Salarié A],\n\n`;
-      const footer = `\n\nVeuillez agréer, Madame, Monsieur [Salarié A], l'expression de nos salutations distinguées.\n\n[Signataire RH / Direction GCC]\n\n--- VIGILANCE RH ---\nProjet généré à partir du dossier. Vérifier les délais légaux (2 mois, ≥ 5 jours ouvrables avant entretien, 2 jours ouvrables à 1 mois après entretien) et faire valider juridiquement avant envoi.`;
+      const footer = `\n\nVeuillez agréer, Madame, Monsieur [Salarié A], l'expression de nos salutations distinguées.\n\n[Signataire RH / Direction GCC]\n\n--- VIGILANCE RH ---\nProjet généré à partir du dossier. Vérifier les délais légaux (2 mois en disciplinaire, ≥ 5 jours ouvrables avant entretien, 2 jours ouvrables à 1 mois après entretien) et faire valider juridiquement avant envoi.`;
 
       if (type === "convocation") {
         return (
-          header.replace("[Objet]", "Convocation à un entretien préalable à une éventuelle sanction disciplinaire pouvant aller jusqu'au licenciement") +
-          `Nous sommes amenés à envisager à votre égard une mesure disciplinaire pouvant aller jusqu'au licenciement.\n\nConformément aux articles L. 1232-2 et L. 1332-2 du Code du travail, nous vous prions de vous présenter le [Date entretien — min. 5 jours ouvrables après présentation] à [Heure] à [Lieu / Agence GCC], pour un entretien au cours duquel nous vous exposerons les motifs envisagés et recueillerons vos explications.\n\nVous avez la possibilité de vous faire assister lors de cet entretien par une personne de votre choix appartenant au personnel de l'entreprise [ou par un conseiller du salarié inscrit sur la liste départementale en l'absence d'élus].` +
+          header.replace("[Objet]", "Convocation à un entretien préalable à une éventuelle mesure de licenciement") +
+          `Nous sommes amenés à envisager à votre égard une mesure de licenciement.\n\nConformément aux articles L. 1232-2 et L. 1332-2 du Code du travail, nous vous prions de vous présenter le [Date entretien — min. 5 jours ouvrables après présentation] à [Heure] à [Lieu / Agence GCC], pour un entretien au cours duquel nous vous exposerons les motifs envisagés et recueillerons vos explications.\n\nVous avez la possibilité de vous faire assister lors de cet entretien par une personne de votre choix appartenant au personnel de l'entreprise [ou par un conseiller du salarié inscrit sur la liste départementale en l'absence d'élus].` +
           footer
         );
       }
@@ -1376,6 +1507,27 @@
         return (
           header.replace("[Objet]", "Notification de licenciement pour faute grave") +
           `À la suite de notre entretien préalable du [Date entretien], nous vous informons que nous avons décidé de vous licencier pour faute grave pour les motifs suivants :\n${factsList}\n\nCompte tenu de la gravité de ces faits, votre maintien dans l'entreprise s'avère impossible, y compris pendant la durée du préavis. Votre licenciement prend effet immédiatement à la date d'envoi de la présente lettre, sans préavis ni indemnité de licenciement.` +
+          footer
+        );
+      }
+      if (type === "licenciement_insuffisance") {
+        return (
+          header.replace("[Objet]", "Notification de licenciement pour insuffisance professionnelle") +
+          `À la suite de notre entretien préalable du [Date entretien], nous vous informons que nous avons décidé de vous licencier pour insuffisance professionnelle, sans caractère disciplinaire, en raison des éléments objectifs suivants :\n${factsList}\n\nMalgré les moyens mis à votre disposition, les points d'étape et l'accompagnement réalisé, l'exécution des missions attendues au regard de votre fiche de poste et de votre classification (${c.idcc}) demeure insuffisante.\n\nVotre préavis d'une durée de [Durée préavis selon ancienneté/IDCC] débutera à la date de première présentation de la présente lettre. Vos documents de fin de contrat et votre indemnité de licenciement vous seront remis à l'issue du préavis.` +
+          footer
+        );
+      }
+      if (type === "licenciement_inaptitude") {
+        return (
+          header.replace("[Objet]", "Notification de licenciement pour inaptitude médicale et impossibilité de reclassement") +
+          `À la suite de l'avis d'inaptitude rendu par le médecin du travail le [Date avis] et de notre entretien préalable du [Date entretien], nous vous informons que nous sommes contraints de vous licencier pour inaptitude physique et impossibilité de reclassement.\n\nÉléments médicaux et recherches effectuées :\n${factsList}\n\nAprès consultation du CSE le [Date avis CSE] et recherche loyale et sérieuse au sein de l'entreprise et du groupe, aucun poste compatible avec les préconisations médicales n'a pu être identifié.\n\nVotre contrat prend fin à la date d'envoi de la présente lettre. [Si origine professionnelle AT/MP : vous percevrez l'indemnité spéciale de licenciement doublée et l'indemnité compensatrice visées à l'article L. 1226-14 du Code du travail.]` +
+          footer
+        );
+      }
+      if (type === "licenciement_chantier") {
+        return (
+          header.replace("[Objet]", "Notification de licenciement pour fin de chantier (art. L. 1236-8 du Code du travail)") +
+          `Dans le cadre du contrat de travail à durée indéterminée de chantier conclu pour l'opération [Nom du chantier anonymisé], et à la suite de notre entretien préalable du [Date entretien], nous vous informons de votre licenciement en raison de l'achèvement effectif dudit chantier.\n\nÉléments du dossier :\n${factsList}\n\nConformément aux dispositions légales (art. L. 1236-8) et conventionnelles (${c.idcc}), votre préavis d'une durée de [Durée préavis] débutera à la date de première présentation de la présente lettre. Votre indemnité de licenciement vous sera versée au terme du préavis.` +
           footer
         );
       }
@@ -1588,8 +1740,9 @@
         if (finalChunk) {
           baseTextBeforeSpeech = (baseTextBeforeSpeech + finalChunk).trim() + " ";
         }
-        inputEl.value = (baseTextBeforeSpeech + interim).trim();
-        checkRgpd(inputEl.value);
+        const rawCombined = (baseTextBeforeSpeech + interim).trim();
+        inputEl.value = rawCombined;
+        checkRgpd(rawCombined);
       };
 
       recognition.onerror = event => {
@@ -1611,7 +1764,18 @@
         isRecording = false;
         btn.classList.remove("mic-recording", "border-rose-400", "bg-rose-50", "text-rose-900");
         if (labelEl) labelEl.textContent = defaultLabel;
-        if (statusEl && statusEl.textContent.includes("Micro actif")) {
+        if (inputEl.value.trim()) {
+          const mode = targetInputId === "chat-input" ? "question" : "fact";
+          const cleaned = sanitizeHumanSpeechText(inputEl.value, mode);
+          if (cleaned) {
+            inputEl.value = cleaned;
+            checkRgpd(cleaned);
+          }
+          if (statusEl) {
+            statusEl.innerHTML =
+              "<span class='font-semibold text-emerald-700'>Dictée nettoyée automatiquement</span> (tics de langage retirés). Vous pouvez relire ou valider.";
+          }
+        } else if (statusEl && statusEl.textContent.includes("Micro actif")) {
           statusEl.textContent = "Dictée terminée. Cliquez sur « Ajouter au dossier » ou « Demander ».";
         }
       };
@@ -1643,6 +1807,8 @@
       renderActiveCase();
       renderNegoCards();
       renderGlossary();
+      const currentCase = getActiveCase();
+      if (currentCase) syncLetterTypeWithMotif(currentCase.motif);
 
       // Navigation principale
       document.getElementById("nav-dossiers")?.addEventListener("click", () => switchMainTab("dossiers"));
@@ -1700,7 +1866,6 @@
         showToast("Nouveau dossier créé et ouvert");
       });
 
-      // Recherche dans l'onglet Historique
       document.getElementById("history-search")?.addEventListener("input", renderCasesList);
 
       // Modification en direct du motif ou de la convention du dossier actif
@@ -1708,6 +1873,7 @@
         const c = getActiveCase();
         c.motif = e.target.value;
         c.updatedAt = nowTime();
+        syncLetterTypeWithMotif(c.motif);
         saveCases();
         renderCasesList();
         renderActiveCase();
@@ -1784,39 +1950,12 @@
         });
       }
 
-      document.getElementById("doc-file-input")?.addEventListener("change", e => {
-        handleImportedFiles(e.target.files);
-        e.target.value = "";
-      });
-
-      document.getElementById("btn-toggle-bulk-paste")?.addEventListener("click", () => {
-        document.getElementById("bulk-paste-box")?.classList.toggle("hidden");
-      });
-
-      document.getElementById("btn-cancel-bulk")?.addEventListener("click", () => {
-        document.getElementById("bulk-paste-box")?.classList.add("hidden");
-      });
-
-      document.getElementById("btn-process-bulk")?.addEventListener("click", () => {
-        const ta = document.getElementById("bulk-paste-textarea");
-        const kind = document.getElementById("bulk-doc-kind")?.value || "auto";
-        const text = (ta?.value || "").trim();
-        if (!text) return;
-        const c = getActiveCase();
-        autoSetupCaseFromContent(c, text, "Texte / Mails collés", kind);
-        if (ta) ta.value = "";
-        document.getElementById("bulk-paste-box")?.classList.add("hidden");
-        saveCases();
-        renderCasesList();
-        renderActiveCase();
-        showToast("Pièce analysée et dossier mis à jour");
-      });
-
-      // Ajout d'un fait daté unitaire
+      // Ajout d'un fait daté unitaire (avec nettoyage automatique des tics de langage)
       const addSingleFact = () => {
         const input = document.getElementById("doc-content-input");
-        const val = (input?.value || "").trim();
-        if (!val) return;
+        const rawVal = (input?.value || "").trim();
+        if (!rawVal) return;
+        const val = sanitizeHumanSpeechText(rawVal, "fact") || rawVal;
         checkRgpd(val);
         const c = getActiveCase();
         c.docs.push(val);
@@ -1825,8 +1964,25 @@
         saveCases();
         renderCasesList();
         renderActiveCase();
-        showToast("Fait ajouté au dossier");
+        showToast(val !== rawVal ? "Fait nettoyé des tics oraux et ajouté" : "Fait ajouté au dossier");
       };
+
+      document.getElementById("btn-clean-speech-input")?.addEventListener("click", () => {
+        const input = document.getElementById("doc-content-input");
+        const statusEl = document.getElementById("voice-facts-status");
+        if (!input || !input.value.trim()) {
+          showToast("Dictez ou saisissez d'abord un texte à nettoyer");
+          return;
+        }
+        const cleaned = sanitizeHumanSpeechText(input.value, "fact");
+        input.value = cleaned;
+        checkRgpd(cleaned);
+        if (statusEl) {
+          statusEl.innerHTML =
+            "<span class='font-semibold text-emerald-700'>Texte reformulé :</span> hésitations et tics oraux retirés.";
+        }
+        showToast("Tics de langage supprimés");
+      });
 
       document.getElementById("btn-add-doc")?.addEventListener("click", addSingleFact);
       document.getElementById("doc-content-input")?.addEventListener("keydown", e => {
@@ -1841,10 +1997,20 @@
         btn.addEventListener("click", () => sendUserMessage(btn.dataset.quickAsk));
       });
 
-      document.getElementById("btn-send-msg")?.addEventListener("click", () => sendUserMessage());
+      document.getElementById("btn-send-msg")?.addEventListener("click", () => {
+        const input = document.getElementById("chat-input");
+        if (input && input.value.trim()) {
+          input.value = sanitizeHumanSpeechText(input.value, "question");
+        }
+        sendUserMessage();
+      });
       document.getElementById("chat-input")?.addEventListener("keydown", e => {
         if (e.key === "Enter") {
           e.preventDefault();
+          const input = document.getElementById("chat-input");
+          if (input && input.value.trim()) {
+            input.value = sanitizeHumanSpeechText(input.value, "question");
+          }
           sendUserMessage();
         }
       });
@@ -1954,6 +2120,12 @@
                 "Subject: Rappel manquement consignes horaires\nDate: 10/08/2026\nConstats du 10/08/2026 : retard répété sur chantier Bâtiment IDCC 1597 sans justificatif."
             }
           ]
+        },
+        dictee_humaine_tics: {
+          title: "Salarié F — Dictée orale terrain (Chantier Sud)",
+          rawSpeechFact:
+            "euh du coup ben en fait le 29/11/2026 sur le le chantier sud voilà le salarié a refusé d'exécuter la consigne du chef de chantier quoi",
+          pieces: []
         }
       };
 
@@ -1972,6 +2144,15 @@
         };
         for (const p of sc.pieces) {
           autoSetupCaseFromContent(c, p.content, p.name, "auto");
+        }
+        if (sc.rawSpeechFact) {
+          const cleanedFact = sanitizeHumanSpeechText(sc.rawSpeechFact, "fact");
+          c.docs.push({
+            kind: "Dictée vocale nettoyée",
+            title: "Fait dicté #1",
+            text: cleanedFact
+          });
+          c.lastSetupSummary = `Dictée orale nettoyée automatiquement (tics « euh, du coup, ben, en fait, voilà, quoi » et bégaiements supprimés).`;
         }
         cases.unshift(c);
         saveCases();
@@ -2022,12 +2203,18 @@
           `[${hasAlert ? "OK" : "WARN"}] Scénario 4 (Prescription > 60j) → Alerte L.1332-4 détectée: ${hasAlert ? "OUI" : "NON"}`
         );
 
+        const c5 = loadDemoScenarioIntoNewCase("dictee_humaine_tics");
+        const cleanedSpeech = c5.docs[0]?.text || "";
+        const speechCleanOk = !/\b(euh|du coup|ben|en fait|voilà|quoi)\b/i.test(cleanedSpeech);
+        results.push(
+          `[${speechCleanOk ? "OK" : "WARN"}] Scénario 5 (Dictée orale tics de langage) → "${cleanedSpeech}"`
+        );
+
         const letterPreview = generateLetterText("licenciement_frs", c1);
         results.push(
           `[OK] Génération courrier Étape 3 → ${letterPreview.length} caractères générés avec faits extraits.`
         );
 
-        // Vérification complémentaire : onglets Historique, Négociation, Repères BTP & alerte RGPD
         switchMainTab("historique");
         switchMainTab("nego");
         switchMainTab("glossaire");
@@ -2039,7 +2226,6 @@
         showToast("Auto-test complet validé (tous les parcours OK)");
       });
 
-      // Déclenchement automatique du banc d'essai si ?test=1 est présent dans l'URL
       if (window.location.search.includes("test=1")) {
         document.getElementById("btn-run-all-audit")?.click();
       }
