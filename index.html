@@ -560,19 +560,36 @@
     let cases = [];
     let activeCaseId = null;
 
+    function normalizeCase(rawCase, index) {
+      return {
+        id: rawCase && rawCase.id ? String(rawCase.id) : `case-${Date.now()}-${index}`,
+        title: rawCase && rawCase.title ? String(rawCase.title) : `Salarié #${index + 1}`,
+        motif: rawCase && MOTIF_RULES[rawCase.motif] ? rawCase.motif : "Faute réelle et sérieuse",
+        idcc: rawCase && rawCase.idcc ? String(rawCase.idcc) : "Bâtiment Ouvriers (IDCC 1597)",
+        updatedAt: rawCase && rawCase.updatedAt ? String(rawCase.updatedAt) : "Aujourd'hui",
+        lastSetupSummary: rawCase && rawCase.lastSetupSummary ? String(rawCase.lastSetupSummary) : "",
+        docs: Array.isArray(rawCase && rawCase.docs) ? rawCase.docs : [],
+        messages: Array.isArray(rawCase && rawCase.messages) ? rawCase.messages : []
+      };
+    }
+
     function loadCases() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            cases = parsed;
+            cases = parsed.map((item, idx) => normalizeCase(item, idx));
             activeCaseId = cases[0].id;
             return;
           }
         }
-      } catch (e) {}
-      cases = [JSON.parse(JSON.stringify(DEFAULT_CASE))];
+      } catch (e) {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch (err) {}
+      }
+      cases = [normalizeCase(DEFAULT_CASE, 0)];
       activeCaseId = cases[0].id;
     }
 
@@ -580,6 +597,36 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(cases));
       } catch (e) {}
+    }
+
+    function copyTextSafely(text, successMsg) {
+      if (!text) return;
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard
+          .writeText(text)
+          .then(() => showToast(successMsg))
+          .catch(() => {
+            fallbackCopy(text, successMsg);
+          });
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const temp = document.createElement("textarea");
+      temp.value = text;
+      temp.style.position = "fixed";
+      temp.style.opacity = "0";
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg);
+      } catch (e) {
+        showToast("Sélectionnez le texte et faites Ctrl+C");
+      }
+      document.body.removeChild(temp);
     }
 
     function getActiveCase() {
@@ -1167,21 +1214,34 @@
       const inputEl = document.getElementById(targetInputId);
       if (!btn || !inputEl) return;
 
+      const defaultLabel = labelId === "voice-facts-label" ? "Dicter les faits" : "Micro";
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const inIframe = window.self !== window.top;
 
-      // Dans Google Sites (iframe sandboxée), le micro navigateur est bloqué par Google :
-      // on bascule le bouton sur l'activation directe du champ + raccourci dictée native OS (Win+H / Mac).
-      if (inIframe || !SpeechRecognition) {
-        if (labelEl && inIframe) {
-          labelEl.textContent = "Dicter (Win + H)";
-        }
+      let inIframe = false;
+      try {
+        inIframe = window.self !== window.top;
+      } catch (e) {
+        inIframe = true;
+      }
+
+      if (inIframe) {
+        if (labelEl) labelEl.textContent = "Dicter (Win + H)";
         btn.addEventListener("click", () => {
           inputEl.focus();
-          inputEl.select();
           if (statusEl) {
             statusEl.innerHTML =
-              "<span class='font-semibold text-amber-900'>Curseur prêt dans le champ :</span> appuyez maintenant sur <strong>Windows + H</strong> (PC) ou <strong>Dictée</strong> (Mac) pour parler directement.";
+              "<span class='font-semibold text-amber-900'>Mode intégré détecté :</span> cliquez dans le champ et appuyez sur <strong>Windows + H</strong> (PC) ou <strong>Dictée</strong> (Mac).";
+          }
+        });
+        return;
+      }
+
+      if (!SpeechRecognition) {
+        btn.addEventListener("click", () => {
+          inputEl.focus();
+          if (statusEl) {
+            statusEl.innerHTML =
+              "<span class='font-semibold text-amber-900'>Navigateur sans reconnaissance vocale web :</span> utilisez <strong>Chrome</strong> ou <strong>Edge</strong>, ou faites <strong>Windows + H</strong> (PC) / <strong>Dictée</strong> (Mac).";
           }
         });
         return;
@@ -1190,72 +1250,359 @@
       const recognition = new SpeechRecognition();
       recognition.lang = "fr-FR";
       recognition.continuous = false;
-      recognition.interimResults = false;
+      recognition.interimResults = true;
 
       let isRecording = false;
+      let baseTextBeforeSpeech = "";
 
       recognition.onstart = () => {
         isRecording = true;
+        baseTextBeforeSpeech = inputEl.value ? inputEl.value.trim() + " " : "";
         btn.classList.add("mic-recording", "border-rose-400", "bg-rose-50", "text-rose-900");
-        if (labelEl) labelEl.textContent = "Écoute en cours...";
-        if (statusEl) statusEl.textContent = "Parlez maintenant, le texte s'insère automatiquement...";
-      };
-
-      recognition.onresult = event => {
-        const transcript = Array.from(event.results)
-          .map(r => r[0].transcript)
-          .join(" ")
-          .trim();
-        if (transcript) {
-          inputEl.value = (inputEl.value ? inputEl.value.trim() + " " : "") + transcript;
-          checkRgpd(inputEl.value);
+        if (labelEl) labelEl.textContent = "Arrêter l'écoute";
+        if (statusEl) {
+          statusEl.innerHTML = "<span class='font-semibold text-rose-700'>Micro actif :</span> parlez maintenant...";
         }
       };
 
-      recognition.onerror = () => {
+      recognition.onresult = event => {
+        let interim = "";
+        let finalChunk = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const piece = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalChunk += piece;
+          } else {
+            interim += piece;
+          }
+        }
+        if (finalChunk) {
+          baseTextBeforeSpeech = (baseTextBeforeSpeech + finalChunk).trim() + " ";
+        }
+        inputEl.value = (baseTextBeforeSpeech + interim).trim();
+        checkRgpd(inputEl.value);
+      };
+
+      recognition.onerror = event => {
+        isRecording = false;
+        btn.classList.remove("mic-recording", "border-rose-400", "bg-rose-50", "text-rose-900");
+        if (labelEl) labelEl.textContent = defaultLabel;
         if (statusEl) {
-          statusEl.innerHTML =
-            "Micro bloqué par le navigateur : cliquez dans le champ et faites <strong>Windows + H</strong> (PC) ou autorisez le micro dans Chrome/Edge.";
+          const reason =
+            event && event.error === "not-allowed"
+              ? "Autorisez le micro dans l'icône cadenas/micro à gauche de la barre d'adresse (ou faites <strong>Windows + H</strong>)."
+              : event && event.error === "no-speech"
+              ? "Aucune voix détectée. Cliquez à nouveau sur le micro et parlez."
+              : "Micro indisponible sur ce poste : faites <strong>Windows + H</strong> (PC) ou <strong>Dictée</strong> (Mac) dans le champ.";
+          statusEl.innerHTML = `<span class='font-semibold text-amber-900'>Info micro :</span> ${reason}`;
         }
       };
 
       recognition.onend = () => {
         isRecording = false;
         btn.classList.remove("mic-recording", "border-rose-400", "bg-rose-50", "text-rose-900");
-        if (labelEl) labelEl.textContent = labelId === "voice-facts-label" ? "Dicter les faits" : "Micro";
-        if (statusEl && !statusEl.innerHTML.includes("Windows + H")) {
-          statusEl.textContent = "";
+        if (labelEl) labelEl.textContent = defaultLabel;
+        if (statusEl && statusEl.textContent.includes("Micro actif")) {
+          statusEl.textContent = "Dictée terminée. Cliquez sur « Ajouter au dossier » ou « Demander ».";
         }
       };
 
       btn.addEventListener("click", () => {
         if (isRecording) {
-          recognition.stop();
+          try {
+            recognition.stop();
+          } catch (e) {}
         } else {
           try {
             recognition.start();
-          } catch (e) {}
+          } catch (e) {
+            if (statusEl) {
+              statusEl.innerHTML =
+                "<span class='font-semibold text-amber-900'>Info micro :</span> autorisez le microphone dans votre navigateur ou faites <strong>Windows + H</strong>.";
+            }
+          }
         }
       });
     }
-        });
-        return;
-      }
 
-      if (inIframe && statusEl) {
-        statusEl.innerHTML =
-          "<strong>Astuce dictée vocale (Google Sites) :</strong> cliquez dans le champ texte ci-dessus et appuyez sur <strong>Windows + H</strong> (PC) ou <strong>Dictée</strong> (Mac) pour dicter directement à la voix.";
-      }
+    // =========================================================================
+    // 9. INITIALISATION & ÉCOUTEURS D'ÉVÉNEMENTS
+    // =========================================================================
+    function initApp() {
+      loadCases();
+      renderCasesList();
+      renderActiveCase();
+      renderNegoCards();
+      renderGlossary();
 
-      const recognition = new SpeechRecognition();
-// ... existing code ... -->
-      recognition.onerror = () => {
-        if (statusEl) {
-          statusEl.innerHTML = inIframe
-            ? "<strong>Google Sites bloque le micro intégré :</strong> cliquez simplement dans le champ texte et faites <strong>Windows + H</strong> (PC) ou <strong>Dictée</strong> (Mac) pour dicter à la voix."
-            : "Micro bloqué par le navigateur : utilisez <strong>Windows + H</strong> (PC) ou autorisez le micro dans Chrome/Edge.";
-        }
+      // Navigation principale
+      document.getElementById("nav-dossiers")?.addEventListener("click", () => switchMainTab("dossiers"));
+      document.getElementById("nav-historique")?.addEventListener("click", () => {
+        renderCasesList();
+        switchMainTab("historique");
+      });
+      document.getElementById("nav-nego")?.addEventListener("click", () => switchMainTab("nego"));
+      document.getElementById("nav-glossaire")?.addEventListener("click", () => switchMainTab("glossaire"));
+
+      // Barre haute : switcher salarié / créer / ouvrir historique
+      document.getElementById("top-case-switcher")?.addEventListener("change", e => {
+        openCaseById(e.target.value);
+      });
+
+      const openNewDrawer = () => {
+        const drawer = document.getElementById("top-new-case-drawer");
+        if (drawer) drawer.classList.remove("hidden");
+        document.getElementById("new-case-title")?.focus();
       };
 
-      recognition.onend = () => {
-// ... existing code ... -->
+      document.getElementById("btn-top-new-case")?.addEventListener("click", openNewDrawer);
+      document.getElementById("btn-hist-new-case")?.addEventListener("click", openNewDrawer);
+      document.getElementById("btn-top-open-history")?.addEventListener("click", () => {
+        renderCasesList();
+        switchMainTab("historique");
+      });
+
+      document.getElementById("btn-cancel-new-case")?.addEventListener("click", () => {
+        document.getElementById("top-new-case-drawer")?.classList.add("hidden");
+      });
+
+      document.getElementById("btn-create-case")?.addEventListener("click", () => {
+        const titleInput = document.getElementById("new-case-title");
+        const motifVal = document.getElementById("new-case-motif")?.value || "Faute réelle et sérieuse";
+        const idccVal = document.getElementById("new-case-idcc")?.value || "Bâtiment Ouvriers (IDCC 1597)";
+        const rawTitle = (titleInput?.value || "").trim();
+        checkRgpd(rawTitle);
+
+        const newCase = {
+          id: "case-" + Date.now(),
+          title: rawTitle || `Salarié #${cases.length + 1} — ${motifVal}`,
+          motif: motifVal,
+          idcc: idccVal,
+          updatedAt: nowTime(),
+          lastSetupSummary: "",
+          docs: [],
+          messages: []
+        };
+        cases.unshift(newCase);
+        if (titleInput) titleInput.value = "";
+        document.getElementById("top-new-case-drawer")?.classList.add("hidden");
+        saveCases();
+        openCaseById(newCase.id);
+        showToast("Nouveau dossier créé et ouvert");
+      });
+
+      // Recherche dans l'onglet Historique
+      document.getElementById("history-search")?.addEventListener("input", renderCasesList);
+
+      // Modification en direct du motif ou de la convention du dossier actif
+      document.getElementById("active-case-motif")?.addEventListener("change", e => {
+        const c = getActiveCase();
+        c.motif = e.target.value;
+        c.updatedAt = nowTime();
+        saveCases();
+        renderCasesList();
+        renderActiveCase();
+      });
+
+      document.getElementById("active-case-idcc")?.addEventListener("change", e => {
+        const c = getActiveCase();
+        c.idcc = e.target.value;
+        c.updatedAt = nowTime();
+        saveCases();
+        renderCasesList();
+        renderActiveCase();
+      });
+
+      // Suppression et export du dossier actif
+      document.getElementById("btn-delete-case")?.addEventListener("click", () => {
+        if (cases.length <= 1) {
+          showToast("Impossible de supprimer l'unique dossier actif");
+          return;
+        }
+        const currentId = activeCaseId;
+        cases = cases.filter(c => c.id !== currentId);
+        activeCaseId = cases[0].id;
+        saveCases();
+        renderCasesList();
+        renderActiveCase();
+        showToast("Dossier supprimé");
+      });
+
+      document.getElementById("btn-export-case")?.addEventListener("click", () => {
+        const c = getActiveCase();
+        const lines = [
+          `DOSSIER RH ANONYMISÉ : ${c.title}`,
+          `Motif : ${c.motif}`,
+          `Convention : ${c.idcc}`,
+          "",
+          "--- FAITS & PIÈCES ---",
+          ...(c.docs.length ? c.docs.map(formatDocForLetter) : ["Aucun élément saisi"]),
+          "",
+          "--- ÉCHANGES ---",
+          ...(c.messages.length ? c.messages.map(m => `[${m.role.toUpperCase()}] ${m.text}`) : ["Aucun échange"])
+        ];
+        const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${c.title.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("Dossier exporté (.txt)");
+      });
+
+      // Import multi-fichiers & glisser-déposer + collage massif
+      const dropzone = document.getElementById("dropzone-project");
+      if (dropzone) {
+        ["dragenter", "dragover"].forEach(evtName => {
+          dropzone.addEventListener(evtName, e => {
+            e.preventDefault();
+            dropzone.classList.add("border-amber-500", "bg-amber-50/60");
+          });
+        });
+        ["dragleave", "drop"].forEach(evtName => {
+          dropzone.addEventListener(evtName, e => {
+            e.preventDefault();
+            dropzone.classList.remove("border-amber-500", "bg-amber-50/60");
+          });
+        });
+        dropzone.addEventListener("drop", e => {
+          if (e.dataTransfer?.files?.length) {
+            handleImportedFiles(e.dataTransfer.files);
+          }
+        });
+      }
+
+      document.getElementById("doc-file-input")?.addEventListener("change", e => {
+        handleImportedFiles(e.target.files);
+        e.target.value = "";
+      });
+
+      document.getElementById("btn-toggle-bulk-paste")?.addEventListener("click", () => {
+        document.getElementById("bulk-paste-box")?.classList.toggle("hidden");
+      });
+
+      document.getElementById("btn-cancel-bulk")?.addEventListener("click", () => {
+        document.getElementById("bulk-paste-box")?.classList.add("hidden");
+      });
+
+      document.getElementById("btn-process-bulk")?.addEventListener("click", () => {
+        const ta = document.getElementById("bulk-paste-textarea");
+        const kind = document.getElementById("bulk-doc-kind")?.value || "auto";
+        const text = (ta?.value || "").trim();
+        if (!text) return;
+        const c = getActiveCase();
+        autoSetupCaseFromContent(c, text, "Texte / Mails collés", kind);
+        if (ta) ta.value = "";
+        document.getElementById("bulk-paste-box")?.classList.add("hidden");
+        saveCases();
+        renderCasesList();
+        renderActiveCase();
+        showToast("Pièce analysée et dossier mis à jour");
+      });
+
+      // Ajout d'un fait daté unitaire
+      const addSingleFact = () => {
+        const input = document.getElementById("doc-content-input");
+        const val = (input?.value || "").trim();
+        if (!val) return;
+        checkRgpd(val);
+        const c = getActiveCase();
+        c.docs.push(val);
+        c.updatedAt = nowTime();
+        if (input) input.value = "";
+        saveCases();
+        renderCasesList();
+        renderActiveCase();
+        showToast("Fait ajouté au dossier");
+      };
+
+      document.getElementById("btn-add-doc")?.addEventListener("click", addSingleFact);
+      document.getElementById("doc-content-input")?.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          addSingleFact();
+        }
+      });
+
+      // Questions rapides & fil d'échange
+      document.querySelectorAll(".quick-ask").forEach(btn => {
+        btn.addEventListener("click", () => sendUserMessage(btn.dataset.quickAsk));
+      });
+
+      document.getElementById("btn-send-msg")?.addEventListener("click", () => sendUserMessage());
+      document.getElementById("chat-input")?.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          sendUserMessage();
+        }
+      });
+
+      // Dictée vocale (faits + questions)
+      bindVoiceButton("btn-voice-facts", "voice-facts-label", "voice-facts-status", "doc-content-input");
+      bindVoiceButton("btn-voice-chat", "voice-chat-label", "voice-chat-status", "chat-input");
+
+      // Étape 3 : Génération, copie et téléchargement du courrier
+      document.getElementById("btn-generate-letter")?.addEventListener("click", () => {
+        const c = getActiveCase();
+        const type = document.getElementById("letter-type")?.value || "licenciement_frs";
+        const output = document.getElementById("letter-output");
+        const wrap = document.getElementById("letter-output-wrap");
+        if (output && wrap) {
+          output.value = generateLetterText(type, c);
+          wrap.classList.remove("hidden");
+          showToast("Courrier généré");
+        }
+      });
+
+      document.getElementById("btn-copy-letter")?.addEventListener("click", () => {
+        const output = document.getElementById("letter-output");
+        if (!output) return;
+        copyTextSafely(output.value, "Courrier copié");
+      });
+
+      document.getElementById("btn-download-letter")?.addEventListener("click", () => {
+        const output = document.getElementById("letter-output");
+        if (!output) return;
+        const blob = new Blob([output.value], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "projet_courrier_rh_gcc.txt";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("Courrier téléchargé (.txt)");
+      });
+
+      // Onglet Négociation
+      ["nego-topic", "nego-strength", "nego-budget"].forEach(id => {
+        document.getElementById(id)?.addEventListener("input", renderNegoCards);
+        document.getElementById(id)?.addEventListener("change", renderNegoCards);
+      });
+
+      document.getElementById("btn-copy-nego")?.addEventListener("click", () => {
+        const cardsText = document.getElementById("nego-cards")?.innerText || "";
+        copyTextSafely(cardsText, "Fiche négociation copiée");
+      });
+
+      // Onglet Repères BTP
+      document.getElementById("glossary-search")?.addEventListener("input", renderGlossary);
+
+      // Fermeture alerte RGPD
+      document.getElementById("rgpd-dismiss")?.addEventListener("click", () => {
+        document.getElementById("rgpd-banner")?.classList.add("hidden");
+      });
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
