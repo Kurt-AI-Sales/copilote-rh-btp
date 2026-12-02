@@ -1950,6 +1950,48 @@
         });
       }
 
+      document.getElementById("doc-file-input")?.addEventListener("change", async e => {
+        if (e.target.files?.length) {
+          await handleImportedFiles(e.target.files);
+          e.target.value = "";
+        }
+      });
+
+      document.getElementById("btn-toggle-bulk-paste")?.addEventListener("click", () => {
+        const box = document.getElementById("bulk-paste-box");
+        if (box) {
+          box.classList.toggle("hidden");
+          if (!box.classList.contains("hidden")) {
+            document.getElementById("bulk-paste-textarea")?.focus();
+          }
+        }
+      });
+
+      document.getElementById("btn-cancel-bulk")?.addEventListener("click", () => {
+        document.getElementById("bulk-paste-box")?.classList.add("hidden");
+      });
+
+      document.getElementById("btn-process-bulk")?.addEventListener("click", () => {
+        const textarea = document.getElementById("bulk-paste-textarea");
+        const kindSelect = document.getElementById("bulk-doc-kind");
+        const raw = (textarea?.value || "").trim();
+        if (!raw) {
+          showToast("Collez d'abord un texte, un mail ou une fiche de poste");
+          return;
+        }
+        const forcedKind = kindSelect?.value || "auto";
+        const c = getActiveCase();
+        const label = forcedKind !== "auto" ? forcedKind : "Extrait collé";
+        if (autoSetupCaseFromContent(c, raw, label, forcedKind)) {
+          if (textarea) textarea.value = "";
+          document.getElementById("bulk-paste-box")?.classList.add("hidden");
+          saveCases();
+          renderCasesList();
+          renderActiveCase();
+          showToast("Texte analysé et intégré au dossier");
+        }
+      });
+
       // Ajout d'un fait daté unitaire (avec nettoyage automatique des tics de langage)
       const addSingleFact = () => {
         const input = document.getElementById("doc-content-input");
