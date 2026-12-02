@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Copilote Dossiers RH — BTP &amp; GCC</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    @keyframes pulseMic {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.35); }
+      50% { box-shadow: 0 0 0 6px rgba(225, 29, 72, 0); }
+    }
+    .mic-recording {
+      animation: pulseMic 1.4s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-stone-50 text-slate-900 antialiased">
+
+  <!-- En-tête épuré + barre rapide Salarié / Dossier -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-2.5">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-xs font-extrabold text-amber-400">
+          RH
+        </div>
+        <div>
+          <h1 class="text-sm font-extrabold text-slate-900 sm:text-base">Copilote Dossiers RH · GCC</h1>
+          <p class="text-[11px] text-slate-500">BTP / TP · Analyse, dictée vocale &amp; courriers</p>
+        </div>
+      </div>
+
+      <nav class="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" role="tablist">
+        <button id="nav-dossiers" type="button" class="rounded-lg bg-white px-3.5 py-1.5 text-xs font-bold text-slate-900 shadow-sm">
+          Espace Dossier
+        </button>
+        <button id="nav-historique" type="button" class="rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900">
+          Historique (<span id="nav-hist-count">1</span>)
+        </button>
+        <button id="nav-nego" type="button" class="rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900">
+          Négociation
+        </button>
+        <button id="nav-glossaire" type="button" class="rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900">
+          Repères BTP
+        </button>
+      </nav>
+    </div>
+
+    <!-- Barre rapide en haut : Switcher de salarié / dossier + Créer + Ouvrir existant -->
+    <div class="border-t border-slate-100 bg-stone-50/90">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
+        <div class="flex min-w-0 flex-1 items-center gap-2">
+          <span class="shrink-0 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Salarié / Dossier actif :</span>
+          <select
+            id="top-case-switcher"
+            class="min-w-[210px] max-w-md flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 shadow-sm focus:border-amber-500 focus:outline-none"
+          ></select>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="btn-top-new-case"
+            type="button"
+            class="rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-amber-700"
+          >
+            + Créer un dossier
+          </button>
+          <button
+            id="btn-top-open-history"
+            type="button"
+            class="rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-800 shadow-sm transition hover:bg-slate-100"
+          >
+            Ouvrir un existant
+          </button>
+        </div>
+      </div>
+
+      <!-- Tiroir rapide de création de dossier directement accessible depuis le haut -->
+      <div id="top-new-case-drawer" class="hidden border-t border-amber-200 bg-amber-50/80">
+        <div class="mx-auto flex max-w-6xl flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:px-6">
+          <input
+            id="new-case-title"
+            type="text"
+            placeholder="Nom anonymisé (ex. : Salarié B — Chantier Sud)"
+            class="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium focus:border-amber-500 focus:outline-none"
+          />
+          <select id="new-case-motif" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold">
+            <option value="Faute réelle et sérieuse" selected>Faute réelle et sérieuse</option>
+            <option value="Faute grave">Faute grave</option>
+            <option value="Insuffisance professionnelle">Insuffisance professionnelle</option>
+            <option value="Inaptitude non professionnelle">Inaptitude non professionnelle</option>
+            <option value="Inaptitude AT / MP">Inaptitude AT / MP</option>
+            <option value="Fin de chantier (L. 1236-8)">Fin de chantier (L. 1236-8)</option>
+          </select>
+          <select id="new-case-idcc" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs">
+            <option value="Bâtiment Ouvriers (IDCC 1597)">Bâtiment Ouvriers (IDCC 1597)</option>
+            <option value="Bâtiment Ouvriers ≤10 (IDCC 1596)">Bâtiment Ouvriers ≤10 (IDCC 1596)</option>
+            <option value="Bâtiment ETAM (IDCC 2609)">Bâtiment ETAM (IDCC 2609)</option>
+            <option value="Bâtiment Cadres (IDCC 2420)">Bâtiment Cadres (IDCC 2420)</option>
+            <option value="Travaux Publics (1702/2614/3212)">Travaux Publics (1702/2614/3212)</option>
+            <option value="Multi-branches GCC">Multi-branches GCC</option>
+          </select>
+          <div class="flex items-center gap-2">
+            <button id="btn-create-case" type="button" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800">
+              Créer &amp; ouvrir
+            </button>
+            <button id="btn-cancel-new-case" type="button" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-600">
+              Annuler
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Bandeau alerte RGPD (uniquement si donnée nominative détectée) -->
+  <div id="rgpd-banner" class="mx-auto mt-3 hidden max-w-6xl px-4 sm:px-6">
+    <div class="flex items-center justify-between rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-900">
+      <span><strong>Alerte RGPD :</strong> donnée nominative détectée (nom, email ou numéro). Remplacez-la par <em>Salarié A</em> ou <em>Chantier X</em>.</span>
+      <button id="rgpd-dismiss" type="button" class="ml-3 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-800">OK</button>
+    </div>
+  </div>
+
+  <!-- Notification discrète -->
+  <div id="toast-notif" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
+    <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+    <span id="toast-text">Enregistré</span>
+  </div>
+
+  <main class="mx-auto max-w-6xl px-4 py-5 sm:px-6">
+
+    <!-- ===================================================================== -->
+    <!-- VUE 1 : ESPACE DOSSIER (PARCOURS GUIDÉ EN 3 ÉTAPES)                   -->
+    <!-- ===================================================================== -->
+    <div id="view-dossiers" class="mx-auto max-w-4xl space-y-4">
+
+      <!-- ÉTAPE 1 : CADRER, IMPORTER & RACONTER -->
+      <section class="space-y-4">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div class="flex items-center gap-2.5">
+              <span class="flex h-6 w-6 items-center justify-center rounded-full bg-amber-600 text-xs font-extrabold text-white">1</span>
+              <div>
+                <h2 id="active-case-heading" class="text-base font-extrabold text-slate-900">Salarié A — Faute réelle et sérieuse (Chantier X)</h2>
+                <p class="text-[11px] text-slate-500">Cadrez le motif, importez vos pièces ou dictez vos faits à la voix.</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-export-case" type="button" class="rounded-lg border border-slate-300 bg-stone-50 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100">
+                Exporter (.txt)
+              </button>
+              <button id="btn-delete-case" type="button" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100">
+                Supprimer
+              </button>
+            </div>
+          </div>
+
+          <!-- Sélecteurs rapides Motif & Convention -->
+          <div class="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label for="active-case-motif" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Motif / Qualification</label>
+              <select id="active-case-motif" class="mt-1 w-full rounded-xl border border-slate-300 bg-stone-50 px-3 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:bg-white focus:outline-none">
+                <option value="Faute réelle et sérieuse">Faute réelle et sérieuse</option>
+                <option value="Faute grave">Faute grave</option>
+                <option value="Insuffisance professionnelle">Insuffisance professionnelle</option>
+                <option value="Inaptitude non professionnelle">Inaptitude non professionnelle</option>
+                <option value="Inaptitude AT / MP">Inaptitude AT / MP</option>
+                <option value="Fin de chantier (L. 1236-8)">Fin de chantier (L. 1236-8)</option>
+              </select>
+            </div>
+            <div>
+              <label for="active-case-idcc" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Convention BTP / TP</label>
+              <select id="active-case-idcc" class="mt-1 w-full rounded-xl border border-slate-300 bg-stone-50 px-3 py-2 text-xs font-semibold text-slate-900 focus:border-amber-500 focus:bg-white focus:outline-none">
+                <option value="Bâtiment Ouvriers (IDCC 1597)">Bâtiment Ouvriers (IDCC 1597)</option>
+                <option value="Bâtiment Ouvriers ≤10 (IDCC 1596)">Bâtiment Ouvriers ≤10 (IDCC 1596)</option>
+                <option value="Bâtiment ETAM (IDCC 2609)">Bâtiment ETAM (IDCC 2609)</option>
+                <option value="Bâtiment Cadres (IDCC 2420)">Bâtiment Cadres (IDCC 2420)</option>
+                <option value="Travaux Publics (1702/2614/3212)">Travaux Publics (1702/2614/3212)</option>
+                <option value="Multi-branches GCC">Multi-branches GCC</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Zone unique Faits & Pièces avec commande vocale et import multi-pièces -->
+          <div class="mt-4 rounded-xl border border-slate-200 bg-stone-50/70 p-3.5">
+            <!-- Zone de chargement rapide : Fiche de poste, Historique mails, Comptes rendus -->
+            <div
+              id="dropzone-project"
+              class="rounded-xl border-2 border-dashed border-amber-300/90 bg-white p-3.5 transition hover:border-amber-500 hover:bg-amber-50/30"
+            >
+              <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-900">Import &amp; Setup Auto</span>
+                    <span class="text-xs font-bold text-slate-900">Charger fiche de poste, historique mails, comptes rendus...</span>
+                  </div>
+                  <p class="mt-0.5 text-[11px] text-slate-500">
+                    Glissez-déposez plusieurs fichiers (<code>.txt</code>, <code>.eml</code>, <code>.md</code>, <code>.csv</code>, <code>.json</code>) ou collez un historique brut : le dossier se paramètre tout seul.
+                  </p>
+                </div>
+                <div class="flex shrink-0 flex-wrap items-center gap-2">
+                  <button
+                    id="btn-toggle-bulk-paste"
+                    type="button"
+                    class="rounded-lg border border-slate-300 bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                  >
+                    Coller mails / texte brut
+                  </button>
+                  <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-amber-700">
+                    <span>+ Charger des pièces</span>
+                    <input id="doc-file-input" type="file" multiple accept=".txt,.md,.csv,.eml,.log,.json" class="hidden" />
+                  </label>
+                </div>
+              </div>
+
+              <!-- Zone de collage massif optionnelle (fil d'emails ou fiche de poste) -->
+              <div id="bulk-paste-box" class="mt-3 hidden space-y-2 border-t border-slate-100 pt-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <select id="bulk-doc-kind" class="rounded-lg border border-slate-300 bg-stone-50 px-2.5 py-1 text-xs font-semibold text-slate-800">
+                    <option value="auto">Détection automatique du type de pièce</option>
+                    <option value="Fiche de poste">Fiche de poste / Périmètre</option>
+                    <option value="Historique mail">Historique d'e-mails / Échanges</option>
+                    <option value="Compte rendu / Preuve">Compte rendu / Attestation / Constat</option>
+                  </select>
+                  <span class="text-[11px] text-slate-400">Anonymisez les noms avant validation</span>
+                </div>
+                <textarea
+                  id="bulk-paste-textarea"
+                  rows="4"
+                  placeholder="Collez ici une fiche de poste complète, un historique d'e-mails datés ou un compte rendu d'entretien..."
+                  class="w-full rounded-xl border border-slate-300 bg-stone-50/50 p-2.5 text-xs focus:border-amber-500 focus:bg-white focus:outline-none"
+                ></textarea>
+                <div class="flex justify-end gap-2">
+                  <button id="btn-cancel-bulk" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-600">Fermer</button>
+                  <button id="btn-process-bulk" type="button" class="rounded-lg bg-slate-900 px-3.5 py-1 text-xs font-bold text-white hover:bg-slate-800">
+                    Analyser &amp; Pré-remplir le dossier
+                  </button>
+                </div>
+              </div>
+
+              <!-- Résumé du setup automatique quand des pièces sont importées -->
+              <div id="setup-summary-banner" class="mt-2.5 hidden rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11px] text-emerald-950"></div>
+            </div>
+
+            <!-- Ajout rapide d'un fait unitaire ou dictée vocale -->
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-800">Faits datés &amp; pièces du dossier</span>
+              <button
+                id="btn-voice-facts"
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
+              >
+                <span class="h-2 w-2 rounded-full bg-rose-500"></span>
+                <span id="voice-facts-label">Dicter les faits</span>
+              </button>
+            </div>
+
+            <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+              <input
+                id="doc-content-input"
+                type="text"
+                placeholder="Dictez au micro ou ajoutez un fait daté (ex. : Le [J0] sur Chantier X, refus de consigne malgré rappel écrit du [J-15])..."
+                class="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-amber-500 focus:outline-none"
+              />
+              <button id="btn-add-doc" type="button" class="shrink-0 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800">
+                Ajouter au dossier
+              </button>
+            </div>
+            <p id="voice-facts-status" class="mt-1 text-[11px] text-slate-500"></p>
+
+            <!-- Liste des faits et pièces enregistrés -->
+            <div id="docs-list" class="mt-2.5 space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- ÉTAPE 2 : ANALYSE AUTOMATIQUE & QUESTION COMPLÉMENTAIRE -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div class="flex items-center gap-2.5">
+              <span class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-xs font-extrabold text-white">2</span>
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900">Analyse RH, Délais &amp; Questions</h3>
+                <p class="text-[11px] text-slate-500">Se met à jour automatiquement selon votre motif, votre convention et vos faits.</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-quick-ask="Compare faute réelle et sérieuse vs faute grave vs avertissement sur ce cas." class="quick-ask rounded-lg border border-slate-200 bg-stone-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-amber-300 hover:bg-amber-50">
+                Comparer les options
+              </button>
+              <button type="button" data-quick-ask="Quels sont les délais impératifs et les points de preuve à vérifier ?" class="quick-ask rounded-lg border border-slate-200 bg-stone-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-amber-300 hover:bg-amber-50">
+                Vérifier délais &amp; preuves
+              </button>
+            </div>
+          </div>
+
+          <!-- Synthèse automatique toujours lisible en haut de l'étape 2 -->
+          <div id="auto-summary-box" class="mt-3.5 rounded-xl border border-amber-200 bg-amber-50/50 p-4 text-xs leading-relaxed text-slate-800"></div>
+
+          <!-- Fil de questions / réponses du dossier -->
+          <div id="chat-thread" class="mt-3 max-h-60 space-y-2.5 overflow-y-auto pr-1"></div>
+
+          <!-- Mini-barre pour poser une question complémentaire (écrit ou voix) -->
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input
+              id="chat-input"
+              type="text"
+              placeholder="Poser une question sur ce dossier (ex. : Quel préavis ? Faut-il une mise à pied ?)..."
+              class="flex-1 rounded-xl border border-slate-300 bg-stone-50 px-3 py-2 text-xs focus:border-amber-500 focus:bg-white focus:outline-none"
+            />
+            <div class="flex gap-2">
+              <button
+                id="btn-voice-chat"
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                title="Dicter une question"
+              >
+                <span class="h-2 w-2 rounded-full bg-rose-500"></span>
+                <span id="voice-chat-label">Micro</span>
+              </button>
+              <button id="btn-send-msg" type="button" class="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700">
+                Demander
+              </button>
+            </div>
+          </div>
+          <p id="voice-chat-status" class="mt-1 text-[11px] text-slate-500"></p>
+        </div>
+
+        <!-- ÉTAPE 3 : COURRIER PRÊT À RELIRE -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-xs font-extrabold text-white">3</span>
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900">Courrier prêt à relire</h3>
+                <p class="text-[11px] text-slate-500">Intègre automatiquement votre convention et tous les faits ajoutés à l'étape 1.</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="letter-type" class="rounded-xl border border-slate-300 bg-stone-50 px-3 py-2 text-xs font-semibold text-slate-900">
+                <option value="convocation">Convocation entretien préalable</option>
+                <option value="avertissement">Lettre d'avertissement</option>
+                <option value="licenciement_frs" selected>Licenciement — Faute réelle et sérieuse</option>
+                <option value="licenciement_fg">Licenciement — Faute grave</option>
+                <option value="reponse_salarie">Réponse à un salarié / conseil</option>
+              </select>
+              <button id="btn-generate-letter" type="button" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800">
+                Générer le courrier
+              </button>
+            </div>
+          </div>
+
+          <div id="letter-output-wrap" class="mt-4 hidden space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs text-emerald-950">
+              <span class="font-semibold">Projet généré — À faire valider juridiquement avant envoi.</span>
+              <div class="flex gap-2">
+                <button id="btn-copy-letter" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-1 text-[11px] font-bold text-slate-800 hover:bg-slate-50">
+                  Copier
+                </button>
+                <button id="btn-download-letter" type="button" class="rounded-lg bg-slate-900 px-3 py-1 text-[11px] font-bold text-white hover:bg-slate-800">
+                  Télécharger (.txt)
+                </button>
+              </div>
+            </div>
+            <textarea
+              id="letter-output"
+              rows="12"
+              class="w-full rounded-xl border border-slate-300 bg-stone-50/40 p-4 font-mono text-xs leading-relaxed text-slate-900 focus:border-amber-500 focus:bg-white focus:outline-none"
+            ></textarea>
+          </div>
+        </div>
+
+      </section>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- VUE HISTORIQUE : LISTE DE TOUS LES DOSSIERS / SALARIÉS                -->
+    <!-- ===================================================================== -->
+    <div id="view-historique" class="mx-auto hidden max-w-4xl space-y-4">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div class="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Historique des Dossiers &amp; Salariés</h2>
+            <p class="text-xs text-slate-500">Cliquez sur n'importe quel dossier pour le rouvrir avec tout son historique, ses pièces et ses courriers.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="history-search"
+              type="search"
+              placeholder="Rechercher un salarié, chantier, motif..."
+              class="rounded-xl border border-slate-300 bg-stone-50 px-3 py-1.5 text-xs focus:border-amber-500 focus:bg-white focus:outline-none"
+            />
+            <button
+              id="btn-hist-new-case"
+              type="button"
+              class="rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-amber-700"
+            >
+              + Nouveau dossier
+            </button>
+          </div>
+        </div>
+
+        <div id="history-cards-grid" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2"></div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- VUE 2 : NÉGOCIATION (3 CARTES CLAIRES)                                -->
+    <!-- ===================================================================== -->
+    <div id="view-nego" class="hidden">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Préparer une négociation RH</h2>
+            <p class="text-xs text-slate-500">Cadrez votre plancher/plafond (ZOPA) et vos contreparties avant l'entretien.</p>
+          </div>
+          <button id="btn-copy-nego" type="button" class="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800">
+            Copier la fiche
+          </button>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Sujet</label>
+            <select id="nego-topic" class="mt-1 w-full rounded-xl border border-slate-300 bg-stone-50 px-3 py-2 text-xs font-semibold">
+              <option value="transaction">Transaction après licenciement</option>
+              <option value="rc">Rupture conventionnelle</option>
+              <option value="mobilite">Mobilité / Affectation chantier</option>
+              <option value="classification">Passage Ouvrier → ETAM / Cadre</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Solidité du dossier</label>
+            <select id="nego-strength" class="mt-1 w-full rounded-xl border border-slate-300 bg-stone-50 px-3 py-2 text-xs font-semibold">
+              <option value="fort">Dossier solide (preuves datées)</option>
+              <option value="moyen" selected>Dossier nuancé (aléa modéré)</option>
+              <option value="fragile">Dossier fragile / urgence chantier</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Enveloppe / Ligne rouge (anonymisée)</label>
+            <input id="nego-budget" type="text" placeholder="Ex. : Plancher IDCC + max 3 mois brut" class="mt-1 w-full rounded-xl border border-slate-300 bg-stone-50 px-3 py-2 text-xs" />
+          </div>
+        </div>
+
+        <div id="nego-cards" class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3"></div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- VUE 3 : REPÈRES BTP                                                   -->
+    <!-- ===================================================================== -->
+    <div id="view-glossaire" class="hidden">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Repères Juridiques BTP / GCC</h2>
+            <p class="text-xs text-slate-500">Les règles essentielles à vérifier en un coup d'œil.</p>
+          </div>
+          <input id="glossary-search" type="search" placeholder="Filtrer : faute réelle, 2 mois, IDCC 1597, AT/MP, intempéries..." class="w-full rounded-xl border border-slate-300 bg-stone-50 px-3.5 py-2 text-xs sm:w-80" />
+        </div>
+        <div id="glossary-grid" class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. BASE DE RÉFÉRENCE BTP / GCC
+    // =========================================================================
+    const MOTIF_RULES = {
+      "Faute réelle et sérieuse": {
+        risque: "Risque modéré (si faits datés et objectifs)",
+        regle: "Manquement fautif établi et imputable au salarié justifiant le licenciement, mais n'empêchant pas l'exécution du préavis. Ouvre droit au préavis (ou indemnité compensatrice) et à l'indemnité de licenciement dès 8 mois d'ancienneté (1/4 de mois/an jusqu'à 10 ans, 1/3 au-delà, ou barème conventionnel plus favorable).",
+        delais: "Convocation sous 2 mois max après connaissance exacte des faits · ≥ 5 jours ouvrables avant entretien · Notification entre 2 jours ouvrables min. et 1 mois max. après entretien."
+      },
+      "Faute grave": {
+        risque: "Risque élevé (charge de la preuve 100 % employeur)",
+        regle: "Violation d'une gravité telle qu'elle rend impossible le maintien du salarié même pendant le préavis (ex. mise en danger sécurité/EPI). Prive du préavis et de l'indemnité de licenciement. Le doute profite au salarié.",
+        delais: "Engagement immédiat (sous 2 mois max) · Mise à pied conservatoire uniquement si concomitante à la convocation · ≥ 5 jours ouvrables avant entretien · Notification 2j ouvrables à 1 mois."
+      },
+      "Insuffisance professionnelle": {
+        risque: "Risque modéré à élevé (motif non disciplinaire)",
+        regle: "Incapacité objective et durable à accomplir les missions attendues malgré des moyens et formations adaptés. Ne relève pas du droit disciplinaire (pas de sanction préalable exigée, mais preuves factuelles d'écarts indispensables). Préavis et indemnité de licenciement dus.",
+        delais: "Pas de prescription disciplinaire de 2 mois, mais faits récents et vérifiables · ≥ 5 jours ouvrables avant entretien · Notification ≥ 2 jours ouvrables après entretien."
+      },
+      "Inaptitude non professionnelle": {
+        risque: "Risque procédural (reclassement & CSE)",
+        regle: "Constatée par le médecin du travail. Recherche loyale et écrite de reclassement obligatoire (sauf dispense expresse sur l'avis) et consultation du CSE avant proposition. Indemnité légale/IDCC due ; pas d'indemnité compensatrice de préavis (sauf disposition plus favorable).",
+        delais: "Reprise obligatoire du versement du salaire à l'issue du délai d'1 mois après l'avis d'inaptitude si le salarié n'est ni reclassé ni licencié."
+      },
+      "Inaptitude AT / MP": {
+        risque: "Risque élevé — Régime protecteur renforcé (L. 1226-14)",
+        regle: "Origine professionnelle : consultation obligatoire du CSE, indemnité spéciale de licenciement égale au DOUBLE de l'indemnité légale (ou conventionnelle supérieure) + indemnité compensatrice égale au préavis (sur salaire reconstitué des 3 derniers mois).",
+        delais: "Reprise du salaire à J+1 mois après l'avis d'inaptitude · Notification écrite des motifs s'opposant au reclassement avant d'engager le licenciement."
+      },
+      "Fin de chantier (L. 1236-8)": {
+        risque: "Risque modéré (vérifier clause contrat & réaffectation)",
+        regle: "Le contrat de chantier ou d'opération est un CDI. Sa rupture à l'achèvement réel du chantier repose sur une cause réelle et sérieuse et ouvre droit à l'indemnité de licenciement (et non à l'indemnité de précarité CDD).",
+        delais: "Respecter la procédure de licenciement personnel (convocation ≥ 5 jours ouvrables, entretien, notification) et les règles conventionnelles BTP d'information/réemploi."
+      }
+    };
+
+    const GLOSSARY_DATA = [
+      {
+        title: "Faute réelle et sérieuse (Faute simple)",
+        tag: "Disciplinaire",
+        text: "Manquement fautif établi, objectif et imputable au salarié justifiant la rupture du contrat, sans rendre impossible le maintien pendant le préavis. Ouvre droit au préavis et à l'indemnité de licenciement dès 8 mois d'ancienneté."
+      },
+      {
+        title: "Faute grave & Charge de la preuve",
+        tag: "Disciplinaire",
+        text: "Violation rendant impossible le maintien même pendant le préavis. Prive du préavis et de l'indemnité. La charge de la preuve pèse exclusivement sur l'employeur et le doute profite au salarié."
+      },
+      {
+        title: "Délais disciplinaires impératifs",
+        tag: "Procédure",
+        text: "Convocation sous 2 mois max après connaissance exacte des faits ; au moins 5 jours ouvrables avant l'entretien ; notification entre 2 jours ouvrables min. et 1 mois max. après l'entretien."
+      },
+      {
+        title: "Conventions BTP & Travaux Publics",
+        tag: "IDCC",
+        text: "Bâtiment : Ouvriers IDCC 1596 (≤10) / 1597 (>10), ETAM IDCC 2609, Cadres IDCC 2420 (préavis 2 mois < 2 ans, 3 mois ≥ 2 ans). Travaux Publics : IDCC 1702, 2614, 3212."
+      },
+      {
+        title: "Inaptitude & AT/MP (L. 1226-14)",
+        tag: "Santé",
+        text: "Recherche loyale de reclassement (sauf dispense expresse), avis CSE, reprise salaire à J+1 mois. En AT/MP : indemnité spéciale doublée + indemnité égale au préavis."
+      },
+      {
+        title: "Chômage-intempéries (L. 5424-10)",
+        tag: "Chantier",
+        text: "Arrêt dangereux ou impossible sans remplacement : 1h de carence par semaine/période continue, plafonds 9h/j, 45h/sem., 55j/an, indemnisation à 75 % du salaire horaire de référence."
+      }
+    ];
+
+    // =========================================================================
+    // 2. GESTION DES DOSSIERS (PERSISTANCE LOCALE)
+    // =========================================================================
+    const STORAGE_KEY = "gcc_rh_dossiers_v2";
+
+    const DEFAULT_CASE = {
+      id: "case-demo-1",
+      title: "Salarié A — Faute réelle et sérieuse (Chantier X)",
+      motif: "Faute réelle et sérieuse",
+      idcc: "Bâtiment Ouvriers (IDCC 1597)",
+      updatedAt: "Aujourd'hui",
+      docs: [
+        "Le [J0] sur Chantier X : manquement constaté par l'encadrement malgré un rappel écrit antérieur du [J-20]."
+      ],
+      messages: []
+    };
+
+    let cases = [];
+    let activeCaseId = null;
+
+    function loadCases() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            cases = parsed;
+            activeCaseId = cases[0].id;
+            return;
+          }
+        }
+      } catch (e) {}
+      cases = [JSON.parse(JSON.stringify(DEFAULT_CASE))];
+      activeCaseId = cases[0].id;
+    }
+
+    function saveCases() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cases));
+      } catch (e) {}
+    }
+
+    function getActiveCase() {
+      return cases.find(c => c.id === activeCaseId) || cases[0];
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast-notif");
+      const text = document.getElementById("toast-text");
+      if (!toast || !text) return;
+      text.textContent = msg;
+      toast.classList.remove("hidden");
+      toast.classList.add("flex");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add("hidden");
+        toast.classList.remove("flex");
+      }, 2800);
+    }
+
+    function checkRgpd(text) {
+      if (!text) return;
+      const hasEmail = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(text);
+      const hasNir = /\b[12]\s?\d{2}\s?\d{2}\s?\d{2}\s?\d{3}\s?\d{3}\b/.test(text);
+      const hasNamed = /\b(Monsieur|Madame|M\.|Mme)\s+[A-ZÉÈÊÀÂÎÔÛÇ][a-zéèêàâîôûç]{2,}/.test(text);
+      if (hasEmail || hasNir || hasNamed) {
+        document.getElementById("rgpd-banner").classList.remove("hidden");
+      }
+    }
+
+    function nowTime() {
+      return new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    // =========================================================================
+    // 3. RENDU DE L'INTERFACE
+    // =========================================================================
+    function openCaseById(caseId) {
+      activeCaseId = caseId;
+      const letterWrap = document.getElementById("letter-output-wrap");
+      if (letterWrap) letterWrap.classList.add("hidden");
+      switchMainTab("dossiers");
+      renderCasesList();
+      renderActiveCase();
+    }
+
+    function renderCasesList() {
+      const countEl = document.getElementById("nav-hist-count");
+      if (countEl) countEl.textContent = cases.length;
+
+      // 1. Mise à jour du sélecteur rapide en haut de page
+      const switcherEl = document.getElementById("top-case-switcher");
+      if (switcherEl) {
+        switcherEl.innerHTML = cases
+          .map(
+            c =>
+              `<option value="${c.id}" ${c.id === activeCaseId ? "selected" : ""}>${c.title} — [${c.motif}] (${c.docs.length} pièce(s))</option>`
+          )
+          .join("");
+      }
+
+      // 2. Mise à jour de la grille de l'onglet Historique
+      const histGridEl = document.getElementById("history-cards-grid");
+      if (histGridEl) {
+        const q = (document.getElementById("history-search")?.value || "").toLowerCase().trim();
+        const filtered = cases.filter(
+          c =>
+            !q ||
+            c.title.toLowerCase().includes(q) ||
+            c.motif.toLowerCase().includes(q) ||
+            c.idcc.toLowerCase().includes(q)
+        );
+
+        if (filtered.length === 0) {
+          histGridEl.innerHTML = `<p class="col-span-full rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">Aucun dossier ne correspond à cette recherche.</p>`;
+        } else {
+          histGridEl.innerHTML = filtered
+            .map(c => {
+              const isActive = c.id === activeCaseId;
+              return `
+                <div class="flex flex-col justify-between rounded-2xl border p-4 transition ${
+                  isActive
+                    ? "border-amber-400 bg-amber-50/70 shadow-sm"
+                    : "border-slate-200 bg-stone-50/60 hover:border-amber-300 hover:bg-white"
+                }">
+                  <div>
+                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                      <span class="rounded-md border border-amber-200 bg-white px-2 py-0.5 text-[10px] font-extrabold text-amber-900">${c.motif}</span>
+                      <span class="text-[11px] font-medium text-slate-400">${c.updatedAt || "Enregistré"}</span>
+                    </div>
+                    <h3 class="mt-2 text-sm font-extrabold text-slate-900">${c.title}</h3>
+                    <p class="mt-0.5 text-[11px] font-medium text-slate-600">${c.idcc}</p>
+                    <p class="mt-2 text-[11px] text-slate-500">
+                      ${c.docs.length} fait(s)/pièce(s) · ${c.messages.length} échange(s)
+                    </p>
+                  </div>
+
+                  <div class="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
+                    <button
+                      type="button"
+                      data-open-case="${c.id}"
+                      class="rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-amber-600"
+                    >
+                      ${isActive ? "Dossier ouvert" : "Ouvrir ce dossier"}
+                    </button>
+                    ${
+                      cases.length > 1
+                        ? `<button type="button" data-remove-case="${c.id}" class="text-[11px] font-semibold text-rose-600 hover:underline">Supprimer</button>`
+                        : ""
+                    }
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+
+          histGridEl.querySelectorAll("[data-open-case]").forEach(btn => {
+            btn.addEventListener("click", () => openCaseById(btn.dataset.openCase));
+          });
+          histGridEl.querySelectorAll("[data-remove-case]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const idToRemove = btn.dataset.removeCase;
+              cases = cases.filter(item => item.id !== idToRemove);
+              if (activeCaseId === idToRemove) activeCaseId = cases[0].id;
+              saveCases();
+              renderCasesList();
+              renderActiveCase();
+              showToast("Dossier supprimé");
+            });
+          });
+        }
+      }
+    }
+
+    function renderActiveCase() {
+      const c = getActiveCase();
+      if (!c) return;
+
+      const headingEl = document.getElementById("active-case-heading");
+      if (headingEl) headingEl.textContent = c.title;
+
+      const motifEl = document.getElementById("active-case-motif");
+      if (motifEl) motifEl.value = c.motif;
+
+      const idccEl = document.getElementById("active-case-idcc");
+      if (idccEl) idccEl.value = c.idcc;
+
+      // Liste des faits datés et pièces importées
+      const docsListEl = document.getElementById("docs-list");
+      const setupBanner = document.getElementById("setup-summary-banner");
+      if (setupBanner) {
+        if (c.lastSetupSummary) {
+          setupBanner.textContent = c.lastSetupSummary;
+          setupBanner.classList.remove("hidden");
+        } else {
+          setupBanner.classList.add("hidden");
+        }
+      }
+
+      if (c.docs.length === 0) {
+        docsListEl.innerHTML = `<p class="text-[11px] italic text-slate-400">Aucun fait ou pièce enregistré pour le moment. Chargez une fiche de poste / des mails ci-dessus ou dictez un premier élément.</p>`;
+      } else {
+        docsListEl.innerHTML = c.docs
+          .map((item, idx) => {
+            const isObj = typeof item === "object" && item !== null;
+            const kind = isObj ? item.kind || "Fait daté" : "Fait daté";
+            const label = isObj ? item.title || `Pièce ${idx + 1}` : `Fait ${idx + 1}`;
+            const content = isObj ? item.text : item;
+            const badgeColor =
+              kind === "Fiche de poste"
+                ? "border-indigo-200 bg-indigo-50 text-indigo-900"
+                : kind === "Historique mail"
+                ? "border-sky-200 bg-sky-50 text-sky-900"
+                : kind === "Compte rendu / Preuve"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                : "border-amber-200 bg-amber-50 text-amber-900";
+
+            return `
+            <div class="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+              <div class="min-w-0 flex-1 text-slate-800">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="rounded border px-1.5 py-0.5 text-[10px] font-bold ${badgeColor}">${kind}</span>
+                  <span class="font-bold text-slate-900">${label}</span>
+                </div>
+                <div class="mt-1 whitespace-pre-line text-slate-700">${content}</div>
+              </div>
+              <button type="button" data-del-doc="${idx}" class="shrink-0 text-[11px] font-semibold text-rose-600 hover:underline">
+                Retirer
+              </button>
+            </div>
+          `;
+          })
+          .join("");
+
+        docsListEl.querySelectorAll("[data-del-doc]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.dataset.delDoc);
+            c.docs.splice(idx, 1);
+            c.updatedAt = nowTime();
+            saveCases();
+            renderCasesList();
+            renderActiveCase();
+          });
+        });
+      }
+
+      // Étape 2 : Synthèse automatique en direct
+      const rule = MOTIF_RULES[c.motif] || MOTIF_RULES["Faute réelle et sérieuse"];
+      document.getElementById("auto-summary-box").innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-extrabold text-amber-950">${c.motif} · ${c.idcc}</span>
+          <span class="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-800 border border-amber-200">${rule.risque}</span>
+        </div>
+        <p class="mt-2 text-slate-800"><strong>Règle applicable :</strong> ${rule.regle}</p>
+        <p class="mt-1.5 text-slate-800"><strong>Délais impératifs :</strong> ${rule.delais}</p>
+        <p class="mt-1.5 text-slate-600"><strong>Éléments au dossier :</strong> ${
+          c.docs.length > 0
+            ? `${c.docs.length} fait(s) daté(s) prêt(s) à être intégrés dans votre projet de courrier (Étape 3).`
+            : "ajoutez vos faits datés à l'Étape 1 pour personnaliser automatiquement la lettre."
+        }</p>
+      `;
+
+      // Fil des questions/réponses complémentaires
+      const chatEl = document.getElementById("chat-thread");
+      if (c.messages.length === 0) {
+        chatEl.innerHTML = "";
+      } else {
+        chatEl.innerHTML = c.messages
+          .map(
+            m => `
+            <div class="rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
+              m.role === "user"
+                ? "ml-8 bg-slate-900 text-white"
+                : "mr-8 border border-slate-200 bg-stone-50 text-slate-800"
+            }">
+              <span class="mb-0.5 block text-[10px] font-bold uppercase ${m.role === "user" ? "text-amber-300" : "text-amber-700"}">
+                ${m.role === "user" ? "Question RH" : "Réponse Copilote"}
+              </span>
+              <div class="whitespace-pre-line">${m.text}</div>
+            </div>
+          `
+          )
+          .join("");
+        chatEl.scrollTop = chatEl.scrollHeight;
+      }
+    }
+
+    // =========================================================================
+    // 4. RÉPONSES AUX QUESTIONS COMPLÉMENTAIRES
+    // =========================================================================
+    function buildRhAdvice(question, c) {
+      const q = question.toLowerCase();
+      if (q.includes("compar") || q.includes("option")) {
+        return (
+          "• Faute réelle et sérieuse : adaptée si les faits sont établis mais n'empêchent pas le préavis. Préavis et indemnité de licenciement dus (risque contentieux réduit).\n" +
+          "• Faute grave : départ immédiat sans préavis ni indemnité, mais charge de la preuve 100 % employeur (le doute profite au salarié).\n" +
+          "• Avertissement : recommandé s'il n'y a pas encore eu de rappel écrit antérieur ou si les preuves sont partielles."
+        );
+      }
+      if (q.includes("préavis") || q.includes("preavis") || q.includes("indemnit")) {
+        return (
+          `• Repères pour ${c.idcc} :\n` +
+          "  - Préavis légal (hors faute grave) : 1 mois (6 mois à < 2 ans) ; 2 mois (≥ 2 ans). Cadres BTP IDCC 2420 : 2 mois (< 2 ans) et 3 mois (≥ 2 ans).\n" +
+          "  - Indemnité légale : dès 8 mois d'ancienneté (1/4 de mois/an jusqu'à 10 ans, 1/3 au-delà), à comparer avec le barème conventionnel IDCC le plus favorable."
+        );
+      }
+      if (q.includes("mise à pied") || q.includes("mise a pied")) {
+        return (
+          "• La mise à pied conservatoire ne s'utilise que si le maintien au poste est impossible (généralement en vue d'une faute grave) et doit être engagée concomitamment à la convocation à entretien préalable. Si le licenciement est finalement prononcé pour faute réelle et sérieuse (faute simple), la période de mise à pied doit être intégralement rémunérée."
+        );
+      }
+      return (
+        `• Sur la base de votre dossier (${c.motif} · ${c.idcc} · ${c.docs.length} fait(s)) :\n` +
+        "  1. Vérifiez que la date de connaissance exacte des faits remonte à moins de 2 mois.\n" +
+        "  2. Convoquez à l'entretien préalable en respectant au moins 5 jours ouvrables.\n" +
+        "  3. Énoncez uniquement des faits précis et matériellement vérifiables dans la lettre (ils fixent les limites du litige)."
+      );
+    }
+
+    // =========================================================================
+    // 5. GÉNÉRATEUR DE COURRIER
+    // =========================================================================
+    function formatDocForLetter(item) {
+      if (typeof item === "object" && item !== null) {
+        return `- [${item.kind || "Pièce"} — ${item.title || "Élément"}] ${item.text}`;
+      }
+      return `- ${item}`;
+    }
+
+    function generateLetterText(type, c) {
+      const factsList =
+        c.docs.length > 0
+          ? c.docs.map(formatDocForLetter).join("\n")
+          : "- [Préciser les faits datés et constatés sur Chantier X]";
+
+      const header = `OBJET : [Objet]\nPérimètre conventionnel : ${c.idcc}\nRéf. dossier anonymisé : ${c.title}\nDate : [Date du jour]\n\nMadame, Monsieur [Salarié A],\n\n`;
+      const footer = `\n\nVeuillez agréer, Madame, Monsieur [Salarié A], l'expression de nos salutations distinguées.\n\n[Signataire RH / Direction GCC]\n\n--- VIGILANCE RH ---\nProjet généré à partir du dossier. Vérifier les délais légaux (2 mois, ≥ 5 jours ouvrables avant entretien, 2 jours ouvrables à 1 mois après entretien) et faire valider juridiquement avant envoi.`;
+
+      if (type === "convocation") {
+        return (
+          header.replace("[Objet]", "Convocation à un entretien préalable à une éventuelle sanction disciplinaire pouvant aller jusqu'au licenciement") +
+          `Nous sommes amenés à envisager à votre égard une mesure disciplinaire pouvant aller jusqu'au licenciement.\n\nConformément aux articles L. 1232-2 et L. 1332-2 du Code du travail, nous vous prions de vous présenter le [Date entretien — min. 5 jours ouvrables après présentation] à [Heure] à [Lieu / Agence GCC], pour un entretien au cours duquel nous vous exposerons les motifs envisagés et recueillerons vos explications.\n\nVous avez la possibilité de vous faire assister lors de cet entretien par une personne de votre choix appartenant au personnel de l'entreprise [ou par un conseiller du salarié inscrit sur la liste départementale en l'absence d'élus].` +
+          footer
+        );
+      }
+      if (type === "avertissement") {
+        return (
+          header.replace("[Objet]", "Notification d'un avertissement disciplinaire") +
+          `Nous avons constaté de votre part les faits suivants :\n${factsList}\n\nCes manquements contreviennent aux règles applicables au sein de l'entreprise et à la bonne exécution de votre contrat de travail.\n\nEn conséquence, nous vous notifions par la présente un avertissement versé à votre dossier personnel et vous demandons de redresser sans délai votre comportement.` +
+          footer
+        );
+      }
+      if (type === "licenciement_fg") {
+        return (
+          header.replace("[Objet]", "Notification de licenciement pour faute grave") +
+          `À la suite de notre entretien préalable du [Date entretien], nous vous informons que nous avons décidé de vous licencier pour faute grave pour les motifs suivants :\n${factsList}\n\nCompte tenu de la gravité de ces faits, votre maintien dans l'entreprise s'avère impossible, y compris pendant la durée du préavis. Votre licenciement prend effet immédiatement à la date d'envoi de la présente lettre, sans préavis ni indemnité de licenciement.` +
+          footer
+        );
+      }
+      if (type === "reponse_salarie") {
+        return (
+          header.replace("[Objet]", "Réponse à votre courrier du [Date courrier reçu]") +
+          `Nous accusons réception de votre courrier du [Date] et vous apportons, après vérification des éléments de votre dossier (${c.idcc}), les précisions suivantes :\n${factsList}\n\nNous restons à votre disposition pour tout échange complémentaire.` +
+          footer
+        );
+      }
+      // Défaut : licenciement_frs (Faute réelle et sérieuse)
+      return (
+        header.replace("[Objet]", "Notification de licenciement pour cause réelle et sérieuse") +
+        `À la suite de notre entretien préalable qui s'est tenu le [Date entretien], nous vous informons que nous avons décidé de vous licencier pour cause réelle et sérieuse (motif disciplinaire) pour les faits suivants :\n${factsList}\n\nMalgré nos rappels, ces manquements précis et vérifiables perturbent le bon fonctionnement du chantier / service et ne permettent pas la poursuite de notre collaboration.\n\nConformément aux dispositions légales et à la convention collective applicable (${c.idcc}), votre préavis d'une durée de [Durée préavis selon ancienneté/IDCC] débutera à la date de première présentation de la présente lettre [préciser si exécuté ou dispensé avec maintien de salaire].\n\nÀ l'issue de votre préavis, vos documents de fin de contrat et votre indemnité de licenciement (calculée selon la règle légale ou conventionnelle la plus favorable) vous seront remis.` +
+        footer
+      );
+    }
+
+    // =========================================================================
+    // 7B. ANALYSE & SETUP AUTOMATIQUE DE PIÈCES (FICHE DE POSTE, MAILS, CR...)
+    // =========================================================================
+    function detectDocKind(filename, content, forcedKind) {
+      if (forcedKind && forcedKind !== "auto") return forcedKind;
+      const lower = (filename + " " + content).toLowerCase();
+      if (
+        lower.includes("fiche de poste") ||
+        lower.includes("missions principales") ||
+        lower.includes("rattachement hiérarchique") ||
+        lower.includes("activités principales") ||
+        lower.includes("compétences requises")
+      ) {
+        return "Fiche de poste";
+      }
+      if (
+        filename.toLowerCase().endsWith(".eml") ||
+        lower.includes("objet :") ||
+        lower.includes("subject:") ||
+        lower.includes("de :") ||
+        lower.includes("from:") ||
+        lower.includes("envoyé :")
+      ) {
+        return "Historique mail";
+      }
+      return "Compte rendu / Preuve";
+    }
+
+    function autoSetupCaseFromContent(c, rawText, sourceLabel, forcedKind) {
+      const clean = rawText.trim();
+      if (!clean) return false;
+      checkRgpd(clean);
+
+      const lower = clean.toLowerCase();
+      const kind = detectDocKind(sourceLabel, clean, forcedKind);
+      const detectedChanges = [];
+
+      // 1. Détection automatique de la convention collective BTP / TP
+      let detectedIdcc = null;
+      if (lower.includes("1596") || lower.includes("moins de 10")) {
+        detectedIdcc = "Bâtiment Ouvriers ≤10 (IDCC 1596)";
+      } else if (lower.includes("1597") || lower.includes("ouvrier")) {
+        detectedIdcc = "Bâtiment Ouvriers (IDCC 1597)";
+      } else if (lower.includes("2609") || lower.includes("etam") || lower.includes("chef de chantier") || lower.includes("technicien")) {
+        detectedIdcc = "Bâtiment ETAM (IDCC 2609)";
+      } else if (lower.includes("2420") || lower.includes("cadre") || lower.includes("conducteur de travaux") || lower.includes("ingénieur")) {
+        detectedIdcc = "Bâtiment Cadres (IDCC 2420)";
+      } else if (lower.includes("1702") || lower.includes("2614") || lower.includes("3212") || lower.includes("travaux publics")) {
+        detectedIdcc = "Travaux Publics (1702/2614/3212)";
+      }
+      if (detectedIdcc && c.idcc !== detectedIdcc) {
+        c.idcc = detectedIdcc;
+        detectedChanges.push(`Convention → ${detectedIdcc}`);
+      }
+
+      // 2. Détection automatique du motif juridique
+      let detectedMotif = null;
+      if (lower.includes("accident du travail") || lower.includes("maladie professionnelle") || lower.includes("at/mp") || lower.includes("l. 1226-14")) {
+        detectedMotif = "Inaptitude AT / MP";
+      } else if (lower.includes("inaptitude") || lower.includes("médecin du travail") || lower.includes("reclassement")) {
+        detectedMotif = "Inaptitude non professionnelle";
+      } else if (lower.includes("fin de chantier") || lower.includes("l. 1236-8") || lower.includes("contrat de chantier")) {
+        detectedMotif = "Fin de chantier (L. 1236-8)";
+      } else if (lower.includes("insuffisance professionnelle") || lower.includes("manque de maîtrise") || lower.includes("erreurs répétées")) {
+        detectedMotif = "Insuffisance professionnelle";
+      } else if (lower.includes("faute grave") || lower.includes("mise à pied conservatoire") || lower.includes("mise en danger") || lower.includes("abandon de poste")) {
+        detectedMotif = "Faute grave";
+      } else if (lower.includes("faute réelle et sérieuse") || lower.includes("avertissement") || lower.includes("rappel à l'ordre") || lower.includes("retard") || lower.includes("consigne")) {
+        detectedMotif = "Faute réelle et sérieuse";
+      }
+      if (detectedMotif && c.motif !== detectedMotif) {
+        c.motif = detectedMotif;
+        detectedChanges.push(`Motif → ${detectedMotif}`);
+      }
+
+      // 3. Extraction des lignes clés (dates, objets, missions) pour synthèse lisible
+      const lines = clean
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(l => l.length > 0);
+      const excerpt = lines.slice(0, 8).join("\n").slice(0, 900);
+
+      c.docs.push({
+        kind,
+        title: sourceLabel || `${kind} #${c.docs.length + 1}`,
+        text: excerpt + (clean.length > 900 ? " [...]" : "")
+      });
+
+      // Mise à jour du titre si encore générique
+      if (c.title.startsWith("Salarié #") && detectedMotif) {
+        c.title = `${c.title.split("—")[0].trim()} — ${detectedMotif}`;
+      }
+
+      c.lastSetupSummary =
+        detectedChanges.length > 0
+          ? `Setup auto effectué depuis « ${sourceLabel} » : ${detectedChanges.join(" · ")}.`
+          : `Pièce « ${sourceLabel} » classée en [${kind}] et intégrée au dossier.`;
+      c.updatedAt = nowTime();
+      return true;
+    }
+
+    function handleImportedFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (files.length === 0) return;
+      const c = getActiveCase();
+      let processed = 0;
+
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const text = String(ev.target.result || "");
+          autoSetupCaseFromContent(c, text, file.name, "auto");
+          processed++;
+          if (processed === files.length) {
+            saveCases();
+            renderCasesList();
+            renderActiveCase();
+            showToast(`${files.length} pièce(s) analysée(s) et intégrée(s)`);
+          }
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    // =========================================================================
+    // 8. NAVIGATION ONGLETS, DISCUSSION, NÉGO, GLOSSAIRE & DICTÉE VOCALE
+    // =========================================================================
+    function switchMainTab(tab) {
+      const views = {
+        dossiers: document.getElementById("view-dossiers"),
+        historique: document.getElementById("view-historique"),
+        nego: document.getElementById("view-nego"),
+        glossaire: document.getElementById("view-glossaire")
+      };
+      const buttons = {
+        dossiers: document.getElementById("nav-dossiers"),
+        historique: document.getElementById("nav-historique"),
+        nego: document.getElementById("nav-nego"),
+        glossaire: document.getElementById("nav-glossaire")
+      };
+
+      Object.keys(views).forEach(key => {
+        if (views[key]) views[key].classList.toggle("hidden", key !== tab);
+        if (buttons[key]) {
+          buttons[key].className =
+            key === tab
+              ? "rounded-lg bg-white px-3.5 py-1.5 text-xs font-bold text-slate-900 shadow-sm"
+              : "rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900";
+        }
+      });
+    }
+
+    function sendUserMessage(rawText) {
+      const input = document.getElementById("chat-input");
+      const text = (rawText !== undefined ? rawText : input.value).trim();
+      if (!text) return;
+      checkRgpd(text);
+
+      const c = getActiveCase();
+      c.messages.push({ role: "user", text });
+      c.messages.push({ role: "assistant", text: buildRhAdvice(text, c) });
+      c.updatedAt = nowTime();
+      if (rawText === undefined && input) input.value = "";
+      saveCases();
+      renderCasesList();
+      renderActiveCase();
+    }
+
+    function renderNegoCards() {
+      const topic = document.getElementById("nego-topic").value;
+      const strength = document.getElementById("nego-strength").value;
+      const budget = document.getElementById("nego-budget").value.trim();
+
+      const topicLabels = {
+        transaction: {
+          batna: "Contentieux prud'homal post-licenciement (délais de procédure, aléa sur la preuve et barème Macron L. 1235-3).",
+          zopa: "Entre l'indemnité légale/IDCC déjà due et le plafond de mandat validé (concessions réciproques réelles exigées après notification).",
+          integratif: "Calendrier de versement, dispense ou aménagement de préavis, accompagnement outplacement et clause de confidentialité équilibrée."
+        },
+        rc: {
+          batna: "Poursuite d'une relation dégradée ou engagement d'une procédure unilatérale longue et incertaine.",
+          zopa: "Plancher légal/IDCC obligatoire + enveloppe supra-légale calibrée selon l'ancienneté et l'intérêt opérationnel.",
+          integratif: "Date de départ choisie (fin de phase chantier), solde des congés/RTT et passation organisée."
+        },
+        mobilite: {
+          batna: "Refus d'affectation, blocage sur le démarrage d'un nouveau chantier ou contentieux sur la modification du contrat.",
+          zopa: "Prise en charge des frais de trajet/panier ou grands déplacements selon barèmes IDCC et durée d'affectation.",
+          integratif: "Aménagement des horaires le vendredi, véhicule de service / covoiturage chantier et visibilité sur la durée."
+        },
+        classification: {
+          batna: "Départ vers un concurrent BTP ou réclamation de rappel de salaire pour décalage entre missions réelles et coefficient.",
+          zopa: "Minimum conventionnel IDCC du niveau cible + palier intermédiaire avant validation définitive.",
+          integratif: "Avenant clair avec période probatoire, tutorat terrain et point d'étape à 6 mois."
+        }
+      };
+
+      const strengthNote =
+        strength === "fort"
+          ? "Dossier solide : restez ferme sur l'ancrage bas et n'accordez de marge que contre une sécurité juridique totale."
+          : strength === "fragile"
+          ? "Dossier fragile / urgence : privilégiez une sortie rapide et sécurisée avant escalade."
+          : "Dossier nuancé : valorisez les contreparties non financières pour préserver l'enveloppe.";
+
+      const data = topicLabels[topic] || topicLabels.transaction;
+      document.getElementById("nego-cards").innerHTML = `
+        <div class="rounded-xl border border-slate-200 bg-stone-50 p-4">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">1. BATNA (Alternative sans accord)</div>
+          <p class="mt-2 text-xs leading-relaxed text-slate-800">${data.batna}</p>
+          <p class="mt-2 text-[11px] font-semibold text-amber-800">${strengthNote}</p>
+        </div>
+        <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-900">2. ZOPA &amp; Enveloppe</div>
+          <p class="mt-2 text-xs leading-relaxed text-slate-800">${data.zopa}</p>
+          ${budget ? `<p class="mt-2 rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-900">Repère mandat : ${budget}</p>` : ""}
+        </div>
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900">3. Leviers Intégratifs</div>
+          <p class="mt-2 text-xs leading-relaxed text-slate-800">${data.integratif}</p>
+        </div>
+      `;
+    }
+
+    function renderGlossary() {
+      const q = (document.getElementById("glossary-search").value || "").toLowerCase().trim();
+      const filtered = GLOSSARY_DATA.filter(
+        item =>
+          !q ||
+          item.title.toLowerCase().includes(q) ||
+          item.tag.toLowerCase().includes(q) ||
+          item.text.toLowerCase().includes(q)
+      );
+      document.getElementById("glossary-grid").innerHTML = filtered
+        .map(
+          item => `
+          <div class="rounded-xl border border-slate-200 bg-stone-50/70 p-4">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-extrabold text-slate-900">${item.title}</h3>
+              <span class="rounded bg-white px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200">${item.tag}</span>
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-slate-700">${item.text}</p>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function bindVoiceButton(btnId, labelId, statusId, targetInputId) {
+      const btn = document.getElementById(btnId);
+      const labelEl = document.getElementById(labelId);
+      const statusEl = document.getElementById(statusId);
+      const inputEl = document.getElementById(targetInputId);
+      if (!btn || !inputEl) return;
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const inIframe = window.self !== window.top;
+
+      // Dans Google Sites (iframe sandboxée), le micro navigateur est bloqué par Google :
+      // on bascule le bouton sur l'activation directe du champ + raccourci dictée native OS (Win+H / Mac).
+      if (inIframe || !SpeechRecognition) {
+        if (labelEl && inIframe) {
+          labelEl.textContent = "Dicter (Win + H)";
+        }
+        btn.addEventListener("click", () => {
+          inputEl.focus();
+          inputEl.select();
+          if (statusEl) {
+            statusEl.innerHTML =
+              "<span class='font-semibold text-amber-900'>Curseur prêt dans le champ :</span> appuyez maintenant sur <strong>Windows + H</strong> (PC) ou <strong>Dictée</strong> (Mac) pour parler directement.";
+          }
+        });
+        return;
+      }
+
+      const recognition = new SpeechRecognition();
+      recognition.lang = "fr-FR";
+      recognition.continuous = false;
+      recognition.interimResults = false;
+
+      let isRecording = false;
+
+      recognition.onstart = () => {
+        isRecording = true;
+        btn.classList.add("mic-recording", "border-rose-400", "bg-rose-50", "text-rose-900");
+        if (labelEl) labelEl.textContent = "Écoute en cours...";
+        if (statusEl) statusEl.textContent = "Parlez maintenant, le texte s'insère automatiquement...";
+      };
+
+      recognition.onresult = event => {
+        const transcript = Array.from(event.results)
+          .map(r => r[0].transcript)
+          .join(" ")
+          .trim();
+        if (transcript) {
+          inputEl.value = (inputEl.value ? inputEl.value.trim() + " " : "") + transcript;
+          checkRgpd(inputEl.value);
+        }
+      };
+
+      recognition.onerror = () => {
+        if (statusEl) {
+          statusEl.innerHTML =
+            "Micro bloqué par le navigateur : cliquez dans le champ et faites <strong>Windows + H</strong> (PC) ou autorisez le micro dans Chrome/Edge.";
+        }
+      };
+
+      recognition.onend = () => {
+        isRecording = false;
+        btn.classList.remove("mic-recording", "border-rose-400", "bg-rose-50", "text-rose-900");
+        if (labelEl) labelEl.textContent = labelId === "voice-facts-label" ? "Dicter les faits" : "Micro";
+        if (statusEl && !statusEl.innerHTML.includes("Windows + H")) {
+          statusEl.textContent = "";
+        }
+      };
+
+      btn.addEventListener("click", () => {
+        if (isRecording) {
+          recognition.stop();
+        } else {
+          try {
+            recognition.start();
+          } catch (e) {}
+        }
+      });
+    }
+        });
+        return;
+      }
+
+      if (inIframe && statusEl) {
+        statusEl.innerHTML =
+          "<strong>Astuce dictée vocale (Google Sites) :</strong> cliquez dans le champ texte ci-dessus et appuyez sur <strong>Windows + H</strong> (PC) ou <strong>Dictée</strong> (Mac) pour dicter directement à la voix.";
+      }
+
+      const recognition = new SpeechRecognition();
+// ... existing code ... -->
+      recognition.onerror = () => {
+        if (statusEl) {
+          statusEl.innerHTML = inIframe
+            ? "<strong>Google Sites bloque le micro intégré :</strong> cliquez simplement dans le champ texte et faites <strong>Windows + H</strong> (PC) ou <strong>Dictée</strong> (Mac) pour dicter à la voix."
+            : "Micro bloqué par le navigateur : utilisez <strong>Windows + H</strong> (PC) ou autorisez le micro dans Chrome/Edge.";
+        }
+      };
+
+      recognition.onend = () => {
+// ... existing code ... -->
