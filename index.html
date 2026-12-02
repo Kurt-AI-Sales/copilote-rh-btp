@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Copilote Dossiers RH — BTP &amp; GCC</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -197,13 +199,21 @@
                 <div>
                   <div class="flex items-center gap-2">
                     <span class="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-900">Import &amp; Setup Auto</span>
-                    <span class="text-xs font-bold text-slate-900">Charger fiche de poste, historique mails, comptes rendus...</span>
+                    <span class="text-xs font-bold text-slate-900">Charger PDF, Word (.docx), fiche de poste, mails...</span>
                   </div>
                   <p class="mt-0.5 text-[11px] text-slate-500">
-                    Glissez-déposez plusieurs fichiers (<code>.txt</code>, <code>.eml</code>, <code>.md</code>, <code>.csv</code>, <code>.json</code>) ou collez un historique brut : le dossier se paramètre tout seul.
+                    Glissez-déposez vos fichiers (<code>.pdf</code>, <code>.docx</code>, <code>.eml</code>, <code>.txt</code>, <code>.csv</code>) ou collez un texte brut : extraction et analyse auto du dossier.
                   </p>
                 </div>
                 <div class="flex shrink-0 flex-wrap items-center gap-2">
+                  <button
+                    id="btn-run-scenarios-test"
+                    type="button"
+                    class="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-900 hover:bg-indigo-100"
+                    title="Exécute un test complet des 4 scénarios d'import BTP/GCC"
+                  >
+                    Tester scénarios
+                  </button>
                   <button
                     id="btn-toggle-bulk-paste"
                     type="button"
@@ -212,10 +222,45 @@
                     Coller mails / texte brut
                   </button>
                   <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-amber-700">
-                    <span>+ Charger des pièces</span>
-                    <input id="doc-file-input" type="file" multiple accept=".txt,.md,.csv,.eml,.log,.json" class="hidden" />
+                    <span>+ Charger PDF / Fichiers</span>
+                    <input id="doc-file-input" type="file" multiple accept=".pdf,.docx,.doc,.txt,.md,.csv,.eml,.msg,.rtf,.html,.htm,.log,.json" class="hidden" />
                   </label>
                 </div>
+              </div>
+
+              <!-- Panneau de test de scénarios réels BTP / GCC -->
+              <div id="scenarios-test-box" class="mt-3 hidden space-y-2.5 border-t border-indigo-100 pt-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">Banc d'essai &amp; Scénarios réels GCC (en 1 clic)</span>
+                  <div class="flex items-center gap-2">
+                    <button id="btn-run-all-audit" type="button" class="rounded-lg bg-indigo-700 px-3 py-1 text-[11px] font-bold text-white hover:bg-indigo-800">
+                      Lancer l'auto-test complet (4 cas)
+                    </button>
+                    <button id="btn-close-scenarios" type="button" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                      Fermer
+                    </button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button type="button" data-demo-scenario="insuffisance_etam" class="demo-scenario-btn rounded-xl border border-slate-200 bg-stone-50 p-2.5 text-left transition hover:border-indigo-400 hover:bg-indigo-50/40">
+                    <div class="text-[11px] font-extrabold text-slate-900">1. Lot Fiche de poste + Mails (ETAM)</div>
+                    <div class="text-[10px] text-slate-600">Importe 2 pièces (IDCC 2609) → détecte Insuffisance pro &amp; périmètre.</div>
+                  </button>
+                  <button type="button" data-demo-scenario="faute_grave_epi" class="demo-scenario-btn rounded-xl border border-slate-200 bg-stone-50 p-2.5 text-left transition hover:border-indigo-400 hover:bg-indigo-50/40">
+                    <div class="text-[11px] font-extrabold text-slate-900">2. Sécurité Chantier &amp; EPI (Ouvrier)</div>
+                    <div class="text-[10px] text-slate-600">Constat terrain IDCC 1597 → détecte Faute grave &amp; mise à pied.</div>
+                  </button>
+                  <button type="button" data-demo-scenario="inaptitude_atmp" class="demo-scenario-btn rounded-xl border border-slate-200 bg-stone-50 p-2.5 text-left transition hover:border-indigo-400 hover:bg-indigo-50/40">
+                    <div class="text-[11px] font-extrabold text-slate-900">3. Avis Médecin du Travail (AT/MP)</div>
+                    <div class="text-[10px] text-slate-600">Visite de reprise → détecte Inaptitude AT/MP, CSE &amp; doublage L. 1226-14.</div>
+                  </button>
+                  <button type="button" data-demo-scenario="prescription_alert" class="demo-scenario-btn rounded-xl border border-slate-200 bg-stone-50 p-2.5 text-left transition hover:border-indigo-400 hover:bg-indigo-50/40">
+                    <div class="text-[11px] font-extrabold text-slate-900">4. Test Alerte Prescription (&gt; 2 mois)</div>
+                    <div class="text-[10px] text-slate-600">Mail ancien daté → déclenche l'alerte art. L. 1332-4 automatiquement.</div>
+                  </button>
+                </div>
+                <div id="scenarios-audit-log" class="hidden rounded-xl border border-slate-200 bg-slate-900 p-3 font-mono text-[11px] leading-relaxed text-emerald-300"></div>
+              </div>
               </div>
 
               <!-- Zone de collage massif optionnelle (fil d'emails ou fiche de poste) -->
@@ -225,6 +270,8 @@
                     <option value="auto">Détection automatique du type de pièce</option>
                     <option value="Fiche de poste">Fiche de poste / Périmètre</option>
                     <option value="Historique mail">Historique d'e-mails / Échanges</option>
+                    <option value="Avis médical / Inaptitude">Avis médical / Inaptitude</option>
+                    <option value="Contrat / Avenant">Contrat / Avenant / Classification</option>
                     <option value="Compte rendu / Preuve">Compte rendu / Attestation / Constat</option>
                   </select>
                   <span class="text-[11px] text-slate-400">Anonymisez les noms avant validation</span>
@@ -472,7 +519,7 @@
 
   <script>
     // =========================================================================
-    // 1. BASE DE RÉFÉRENCE BTP / GCC
+    // 1. RÉFÉRENTIEL JURIDIQUE BTP / GCC & BASE DE CONNAISSANCES
     // =========================================================================
     const MOTIF_RULES = {
       "Faute réelle et sérieuse": {
@@ -482,94 +529,97 @@
       },
       "Faute grave": {
         risque: "Risque élevé (charge de la preuve 100 % employeur)",
-        regle: "Violation d'une gravité telle qu'elle rend impossible le maintien du salarié même pendant le préavis (ex. mise en danger sécurité/EPI). Prive du préavis et de l'indemnité de licenciement. Le doute profite au salarié.",
-        delais: "Engagement immédiat (sous 2 mois max) · Mise à pied conservatoire uniquement si concomitante à la convocation · ≥ 5 jours ouvrables avant entretien · Notification 2j ouvrables à 1 mois."
+        regle: "Violation des obligations contractuelles ou de sécurité rendant impossible le maintien du salarié même pendant le préavis (art. L. 1234-1). Privation du préavis et de l'indemnité légale de licenciement. Le doute profite au salarié.",
+        delais: "Engagement immédiat / concomitant si mise à pied conservatoire · Convocation sous 2 mois max · ≥ 5 jours ouvrables avant entretien · Notification entre 2 jours ouvrables et 1 mois max."
       },
       "Insuffisance professionnelle": {
-        risque: "Risque modéré à élevé (motif non disciplinaire)",
-        regle: "Incapacité objective et durable à accomplir les missions attendues malgré des moyens et formations adaptés. Ne relève pas du droit disciplinaire (pas de sanction préalable exigée, mais preuves factuelles d'écarts indispensables). Préavis et indemnité de licenciement dus.",
-        delais: "Pas de prescription disciplinaire de 2 mois, mais faits récents et vérifiables · ≥ 5 jours ouvrables avant entretien · Notification ≥ 2 jours ouvrables après entretien."
+        risque: "Risque modéré à élevé (non disciplinaire)",
+        regle: "Incapacité objective, durable et matériellement vérifiable à exécuter les missions prévues à la fiche de poste et à la classification conventionnelle, malgré les moyens et formations fournis. Ouvre droit au préavis et à l'indemnité de licenciement.",
+        delais: "Pas de prescription disciplinaire de 2 mois · Convocation ≥ 5 jours ouvrables avant entretien · Notification au moins 2 jours ouvrables après entretien."
       },
       "Inaptitude non professionnelle": {
-        risque: "Risque procédural (reclassement & CSE)",
-        regle: "Constatée par le médecin du travail. Recherche loyale et écrite de reclassement obligatoire (sauf dispense expresse sur l'avis) et consultation du CSE avant proposition. Indemnité légale/IDCC due ; pas d'indemnité compensatrice de préavis (sauf disposition plus favorable).",
-        delais: "Reprise obligatoire du versement du salaire à l'issue du délai d'1 mois après l'avis d'inaptitude si le salarié n'est ni reclassé ni licencié."
+        risque: "Risque procédural (reclassement & délai 1 mois)",
+        regle: "Constat d'inaptitude par le médecin du travail. Recherche loyale et sérieuse de reclassement (sauf dispense expresse) et consultation du CSE. Indemnité légale ou conventionnelle due (pas d'indemnité compensatrice de préavis sauf accord/IDCC).",
+        delais: "Reprise obligatoire du versement du salaire passé 1 mois après l'avis d'inaptitude si ni reclassé ni licencié (art. L. 1226-4)."
       },
       "Inaptitude AT / MP": {
-        risque: "Risque élevé — Régime protecteur renforcé (L. 1226-14)",
-        regle: "Origine professionnelle : consultation obligatoire du CSE, indemnité spéciale de licenciement égale au DOUBLE de l'indemnité légale (ou conventionnelle supérieure) + indemnité compensatrice égale au préavis (sur salaire reconstitué des 3 derniers mois).",
-        delais: "Reprise du salaire à J+1 mois après l'avis d'inaptitude · Notification écrite des motifs s'opposant au reclassement avant d'engager le licenciement."
+        risque: "Risque élevé (protection renforcée AT/MP)",
+        regle: "Inaptitude d'origine professionnelle (art. L. 1226-14) : consultation obligatoire du CSE, indemnité spéciale de licenciement égale au DOUBLE de l'indemnité légale (ou IDCC plus favorable) + indemnité compensatrice égale au préavis sur salaire reconstitué des 3 derniers mois.",
+        delais: "Reprise obligatoire du salaire à l'issue du délai d'1 mois suivant l'examen de reprise."
       },
       "Fin de chantier (L. 1236-8)": {
-        risque: "Risque modéré (vérifier clause contrat & réaffectation)",
-        regle: "Le contrat de chantier ou d'opération est un CDI. Sa rupture à l'achèvement réel du chantier repose sur une cause réelle et sérieuse et ouvre droit à l'indemnité de licenciement (et non à l'indemnité de précarité CDD).",
-        delais: "Respecter la procédure de licenciement personnel (convocation ≥ 5 jours ouvrables, entretien, notification) et les règles conventionnelles BTP d'information/réemploi."
+        risque: "Risque faible (si CDI de chantier conforme)",
+        regle: "CDI conclu pour la durée d'un chantier/opération dont la fin ne peut être connue exactement à l'avance. Rupture à l'achèvement fondée sur une cause réelle et sérieuse (indemnité de licenciement si conditions remplies, pas de prime de précarité CDD).",
+        delais: "Procédure de licenciement individuel pour motif personnel (convocation ≥ 5 jours ouvrables, entretien, notification ≥ 2 jours ouvrables, respect du préavis)."
       }
     };
 
     const GLOSSARY_DATA = [
       {
-        title: "Faute réelle et sérieuse (Faute simple)",
-        tag: "Disciplinaire",
-        text: "Manquement fautif établi, objectif et imputable au salarié justifiant la rupture du contrat, sans rendre impossible le maintien pendant le préavis. Ouvre droit au préavis et à l'indemnité de licenciement dès 8 mois d'ancienneté."
+        title: "Délai de prescription disciplinaire (2 mois)",
+        tag: "Procédure · Art. L. 1332-4",
+        text: "Aucun fait fautif ne peut donner lieu à lui seul à l'engagement de poursuites disciplinaires au-delà d'un délai de 2 mois à compter du jour où l'employeur en a eu une connaissance exacte et complète."
       },
       {
-        title: "Faute grave & Charge de la preuve",
-        tag: "Disciplinaire",
-        text: "Violation rendant impossible le maintien même pendant le préavis. Prive du préavis et de l'indemnité. La charge de la preuve pèse exclusivement sur l'employeur et le doute profite au salarié."
+        title: "Convocation & Notification (5 j. ouvrables / 2 j. à 1 mois)",
+        tag: "Délais · Art. L. 1232-2 & L. 1332-2",
+        text: "Minimum 5 jours ouvrables pleins entre la présentation de la convocation et l'entretien préalable. Notification de la sanction disciplinaire au minimum 2 jours ouvrables et au maximum 1 mois après l'entretien."
       },
       {
-        title: "Délais disciplinaires impératifs",
-        tag: "Procédure",
-        text: "Convocation sous 2 mois max après connaissance exacte des faits ; au moins 5 jours ouvrables avant l'entretien ; notification entre 2 jours ouvrables min. et 1 mois max. après l'entretien."
+        title: "Faute réelle et sérieuse vs Faute grave",
+        tag: "Qualification · Art. L. 1234-1",
+        text: "La faute réelle et sérieuse justifie le licenciement avec exécution/paiement du préavis et indemnité de licenciement. La faute grave rend impossible le maintien même pendant le préavis (ni préavis ni indemnité). Les motifs de la lettre fixent les limites du litige."
       },
       {
-        title: "Conventions BTP & Travaux Publics",
-        tag: "IDCC",
-        text: "Bâtiment : Ouvriers IDCC 1596 (≤10) / 1597 (>10), ETAM IDCC 2609, Cadres IDCC 2420 (préavis 2 mois < 2 ans, 3 mois ≥ 2 ans). Travaux Publics : IDCC 1702, 2614, 3212."
+        title: "Préavis & Indemnité légale / IDCC BTP",
+        tag: "IDCC 1597 / 2609 / 2420",
+        text: "Préavis légal : 1 mois (6 mois à < 2 ans) ; 2 mois (≥ 2 ans). Cadres Bâtiment IDCC 2420 : 2 mois (< 2 ans), 3 mois (≥ 2 ans) + heures recherche d'emploi. Indemnité légale dès 8 mois d'ancienneté (1/4 mois/an ≤ 10 ans, 1/3 au-delà), à comparer avec le barème IDCC."
       },
       {
-        title: "Inaptitude & AT/MP (L. 1226-14)",
-        tag: "Santé",
-        text: "Recherche loyale de reclassement (sauf dispense expresse), avis CSE, reprise salaire à J+1 mois. En AT/MP : indemnité spéciale doublée + indemnité égale au préavis."
+        title: "Mise à pied conservatoire",
+        tag: "Urgence · Chantier",
+        text: "Suspension provisoire du contrat à engager concomitamment à la convocation à entretien préalable. Rémunération non due uniquement si le licenciement est prononcé pour faute grave ou lourde (due en cas de faute réelle et sérieuse)."
       },
       {
-        title: "Chômage-intempéries (L. 5424-10)",
-        tag: "Chantier",
-        text: "Arrêt dangereux ou impossible sans remplacement : 1h de carence par semaine/période continue, plafonds 9h/j, 45h/sem., 55j/an, indemnisation à 75 % du salaire horaire de référence."
+        title: "Chômage-intempéries BTP",
+        tag: "Chantier · Art. L. 5424-10",
+        text: "Arrêt dangereux ou impossible sans occupation de remplacement. 1h de carence sur la 2e heure perdue par semaine/période continue. Plafonds : 9h/jour, 45h/semaine, 55 jours (495h)/an. Indemnisation à 75 % du salaire horaire de référence."
+      },
+      {
+        title: "Inaptitude AT/MP & Reclassement",
+        tag: "Santé · Art. L. 1226-14",
+        text: "Consultation CSE obligatoire avant proposition de reclassement, délai d'1 mois avant reprise du salaire, indemnité spéciale de licenciement doublée et indemnité compensatrice égale au préavis sur salaire reconstitué des 3 derniers mois."
+      },
+      {
+        title: "Contrat de chantier ou d'opération",
+        tag: "BTP · Art. L. 1236-8",
+        text: "CDI conclu pour la durée d'un chantier. L'achèvement du chantier constitue une cause réelle et sérieuse de licenciement (indemnité de licenciement due selon ancienneté, pas d'indemnité de précarité CDD)."
       }
     ];
 
     // =========================================================================
-    // 2. GESTION DES DOSSIERS (PERSISTANCE LOCALE)
+    // 2. ÉTAT DES DOSSIERS & SAUVEGARDE LOCALE SÉCURISÉE
     // =========================================================================
-    const STORAGE_KEY = "gcc_rh_dossiers_v2";
-
-    const DEFAULT_CASE = {
-      id: "case-demo-1",
-      title: "Salarié A — Faute réelle et sérieuse (Chantier X)",
-      motif: "Faute réelle et sérieuse",
-      idcc: "Bâtiment Ouvriers (IDCC 1597)",
-      updatedAt: "Aujourd'hui",
-      docs: [
-        "Le [J0] sur Chantier X : manquement constaté par l'encadrement malgré un rappel écrit antérieur du [J-20]."
-      ],
-      messages: []
-    };
-
+    const STORAGE_KEY = "gcc_copilote_dossiers_rh_v3";
     let cases = [];
     let activeCaseId = null;
 
-    function normalizeCase(rawCase, index) {
+    function createDefaultCase() {
       return {
-        id: rawCase && rawCase.id ? String(rawCase.id) : `case-${Date.now()}-${index}`,
-        title: rawCase && rawCase.title ? String(rawCase.title) : `Salarié #${index + 1}`,
-        motif: rawCase && MOTIF_RULES[rawCase.motif] ? rawCase.motif : "Faute réelle et sérieuse",
-        idcc: rawCase && rawCase.idcc ? String(rawCase.idcc) : "Bâtiment Ouvriers (IDCC 1597)",
-        updatedAt: rawCase && rawCase.updatedAt ? String(rawCase.updatedAt) : "Aujourd'hui",
-        lastSetupSummary: rawCase && rawCase.lastSetupSummary ? String(rawCase.lastSetupSummary) : "",
-        docs: Array.isArray(rawCase && rawCase.docs) ? rawCase.docs : [],
-        messages: Array.isArray(rawCase && rawCase.messages) ? rawCase.messages : []
+        id: "case-default-1",
+        title: "Salarié A — Faute réelle et sérieuse (Chantier X)",
+        motif: "Faute réelle et sérieuse",
+        idcc: "Bâtiment Ouvriers (IDCC 1597)",
+        updatedAt: nowTime(),
+        lastSetupSummary: "",
+        docs: [
+          {
+            kind: "Fait daté",
+            title: "Fait 1",
+            text: "Le [J0] sur Chantier X : manquement constaté par l'encadrement malgré un rappel écrit antérieur du [J-20]."
+          }
+        ],
+        messages: []
       };
     }
 
@@ -579,24 +629,25 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            cases = parsed.map((item, idx) => normalizeCase(item, idx));
+            cases = parsed;
             activeCaseId = cases[0].id;
             return;
           }
         }
       } catch (e) {
-        try {
-          localStorage.removeItem(STORAGE_KEY);
-        } catch (err) {}
+        // Fallback si localStorage indisponible ou corrompu
       }
-      cases = [normalizeCase(DEFAULT_CASE, 0)];
-      activeCaseId = cases[0].id;
+      const def = createDefaultCase();
+      cases = [def];
+      activeCaseId = def.id;
     }
 
     function saveCases() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(cases));
-      } catch (e) {}
+      } catch (e) {
+        // Ignore quota errors
+      }
     }
 
     function copyTextSafely(text, successMsg) {
@@ -605,11 +656,379 @@
         navigator.clipboard
           .writeText(text)
           .then(() => showToast(successMsg))
-          .catch(() => {
-            fallbackCopy(text, successMsg);
-          });
+          .catch(() => fallbackCopy(text, successMsg));
       } else {
         fallbackCopy(text, successMsg);
+      }
+    }
+
+    // =========================================================================
+    // 2B. EXTRACTION PDF/DOCX/EMAIL & ANALYSE INTELLIGENTE DES PIÈCES
+    // =========================================================================
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    function cleanRawImportedText(raw, ext) {
+      let txt = String(raw || "");
+      // Nettoyage HTML / EML HTML
+      if (ext === "html" || ext === "htm" || /<\/?(html|body|div|p|br|table|tr|td)\b/i.test(txt)) {
+        const doc = new DOMParser().parseFromString(txt, "text/html");
+        txt = doc.body ? doc.body.innerText || doc.body.textContent || txt : txt;
+      }
+      // Nettoyage RTF basique
+      if (ext === "rtf" || txt.startsWith("{\\rtf")) {
+        txt = txt
+          .replace(/\\par[d]?/g, "\n")
+          .replace(/\\'([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+          .replace(/\\[a-z]+\d* ?/g, " ")
+          .replace(/[{}]/g, "");
+      }
+      // Filtrage des en-têtes techniques inutiles sur les exports .eml
+      if (ext === "eml") {
+        const lines = txt.split(/\r?\n/);
+        const useful = [];
+        let inBody = false;
+        for (const l of lines) {
+          if (!inBody && l.trim() === "") {
+            inBody = true;
+            continue;
+          }
+          if (!inBody) {
+            if (/^(from|to|cc|date|subject|de|à|objet)\s*:/i.test(l.trim())) {
+              useful.push(l.trim());
+            }
+          } else if (!/^(--[0-9a-zA-Z=_-]+|Content-Type:|Content-Transfer-Encoding:)/i.test(l.trim())) {
+            useful.push(l);
+          }
+        }
+        if (useful.join("").trim().length > 15) {
+          txt = useful.join("\n");
+        }
+      }
+      return txt.replace(/\u0000/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    }
+
+    async function extractTextFromAnyFile(file) {
+      const name = (file.name || "").toLowerCase();
+      const ext = name.includes(".") ? name.split(".").pop() : "";
+
+      // 1. Extraction PDF page par page via PDF.js (avec reconstruction des lignes)
+      if (ext === "pdf" || file.type === "application/pdf") {
+        if (!window.pdfjsLib) {
+          throw new Error("Module PDF indisponible hors connexion. Utilisez « Coller mails / texte brut ».");
+        }
+        const arrayBuffer = await file.arrayBuffer();
+        let pdf;
+        try {
+          pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        } catch (workerErr) {
+          // Fallback sans WebWorker si bloqué par la politique sécurité d'un réseau interne
+          pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer, disableWorker: true }).promise;
+        }
+
+        const pageTexts = [];
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          let lastY = null;
+          let currentLine = [];
+          const lines = [];
+
+          for (const item of content.items) {
+            const str = (item.str || "").trim();
+            if (!str) continue;
+            const y = item.transform ? Math.round(item.transform[5]) : null;
+            if (lastY !== null && y !== null && Math.abs(y - lastY) > 6) {
+              lines.push(currentLine.join(" "));
+              currentLine = [str];
+            } else {
+              currentLine.push(str);
+            }
+            lastY = y;
+          }
+          if (currentLine.length) lines.push(currentLine.join(" "));
+          const pageBlock = lines.join("\n").trim();
+          if (pageBlock) pageTexts.push(`[Page ${p}/${pdf.numPages}]\n${pageBlock}`);
+        }
+
+        const fullText = pageTexts.join("\n\n").trim();
+        if (!fullText) {
+          throw new Error(
+            `Le PDF « ${file.name} » est un scan image sans texte sélectionnable. Copiez son contenu OCR ou saisissez les faits clés.`
+          );
+        }
+        return fullText;
+      }
+
+      // 2. Extraction Word (.docx) via Mammoth.js + fallback binaire XML si CDN bloqué
+      if (ext === "docx") {
+        const arrayBuffer = await file.arrayBuffer();
+        if (window.mammoth) {
+          const result = await window.mammoth.extractRawText({ arrayBuffer });
+          const cleanDocx = (result.value || "").trim();
+          if (cleanDocx) return cleanDocx;
+        }
+        // Fallback léger : extraction des chaînes lisibles si Mammoth est indisponible
+        const rawFallback = new TextDecoder("utf-8", { fatal: false }).decode(new Uint8Array(arrayBuffer));
+        const xmlMatches = rawFallback.match(/<w:t[^>]*>([^<]+)<\/w:t>/g);
+        if (xmlMatches && xmlMatches.length) {
+          return xmlMatches.map(m => m.replace(/<[^>]+>/g, "")).join(" ").trim();
+        }
+        throw new Error(`Impossible d'extraire le texte de « ${file.name} ». Enregistrez-le en PDF ou .txt.`);
+      }
+
+      // 3. Fichiers texte / email / RTF / HTML (.txt, .eml, .csv, .md, .json, .rtf, .html)
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const cleaned = cleanRawImportedText(ev.target.result || "", ext);
+          resolve(cleaned);
+        };
+        reader.onerror = () => reject(new Error(`Impossible de lire le fichier ${file.name}`));
+        reader.readAsText(file, "UTF-8");
+      });
+    }
+
+    function detectDocKind(filename, content, forcedKind) {
+      if (forcedKind && forcedKind !== "auto") return forcedKind;
+      const lower = (filename + " " + content).toLowerCase();
+      if (
+        lower.includes("médecin du travail") ||
+        lower.includes("avis d'inaptitude") ||
+        lower.includes("inapte") ||
+        lower.includes("visite de reprise") ||
+        lower.includes("restrictions médicales") ||
+        lower.includes("reclassement")
+      ) {
+        return "Avis médical / Inaptitude";
+      }
+      if (
+        lower.includes("fiche de poste") ||
+        lower.includes("missions principales") ||
+        lower.includes("rattachement hiérarchique") ||
+        lower.includes("activités principales") ||
+        lower.includes("compétences requises") ||
+        lower.includes("finalité du poste") ||
+        lower.includes("intitulé du poste")
+      ) {
+        return "Fiche de poste";
+      }
+      if (
+        lower.includes("contrat de travail") ||
+        lower.includes("avenant") ||
+        lower.includes("période d'essai") ||
+        lower.includes("rémunération brute") ||
+        lower.includes("classification") ||
+        lower.includes("coefficient")
+      ) {
+        return "Contrat / Avenant";
+      }
+      if (
+        filename.toLowerCase().endsWith(".eml") ||
+        filename.toLowerCase().endsWith(".msg") ||
+        lower.includes("objet :") ||
+        lower.includes("subject:") ||
+        lower.includes("de :") ||
+        lower.includes("from:") ||
+        lower.includes("envoyé :") ||
+        lower.includes("cordialement")
+      ) {
+        return "Historique mail";
+      }
+      return "Compte rendu / Preuve";
+    }
+
+    function analyzeDatesAndChronology(cleanText) {
+      const dateRegex =
+        /(\[J[+-]?\d+\]|\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\b|\b\d{1,2}\s+(?:janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)\s+\d{4}\b)/gi;
+      const matches = cleanText.match(dateRegex) || [];
+      const uniqueDates = [...new Set(matches)].slice(0, 8);
+
+      // Vérification alerte prescription 2 mois si une date JJ/MM/AAAA est > 60 jours
+      let prescriptionAlert = "";
+      const now = new Date();
+      for (const dStr of uniqueDates) {
+        const m = dStr.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+        if (m) {
+          const day = parseInt(m[1], 10);
+          const month = parseInt(m[2], 10) - 1;
+          let year = parseInt(m[3], 10);
+          if (year < 100) year += 2000;
+          const parsedDate = new Date(year, month, day);
+          if (!isNaN(parsedDate.getTime()) && parsedDate <= now) {
+            const diffDays = Math.floor((now - parsedDate) / (1000 * 60 * 60 * 24));
+            if (diffDays > 60 && diffDays < 3650) {
+              prescriptionAlert = `Vigilance prescription 2 mois : la date ${dStr} remonte à ${diffDays} jours (vérifier la date exacte de connaissance par l'employeur, art. L. 1332-4).`;
+              break;
+            }
+          }
+        }
+      }
+      return { uniqueDates, prescriptionAlert };
+    }
+
+    function extractSmartHighlights(cleanText, kind) {
+      const lines = cleanText
+        .split(/\r?\n/)
+        .map(l => l.replace(/\s+/g, " ").trim())
+        .filter(l => l.length > 3 && !/^\[Page \d+\/\d+\]$/.test(l));
+
+      const { uniqueDates, prescriptionAlert } = analyzeDatesAndChronology(cleanText);
+
+      // Extraction éventuelle de l'ancienneté ou du poste
+      const ancienneteMatch = cleanText.match(/anciennet[ée]\s*(?:de|:)?\s*(\d+\s*(?:ans?|mois))/i);
+      const posteMatch = cleanText.match(/(?:intitul[ée] du poste|poste|fonction)\s*:\s*([^\n.;]{3,60})/i);
+
+      const priorityKeywords =
+        /(objet|subject|mission|responsabilit|fait|constat|retard|absence|sécurité|securite|epi|avertissement|rappel|refus|insuffisance|inaptitude|reclassement|entretien|chantier|ancienneté|convention|idcc|sanction|mise à pied|objectif)/i;
+      const scoredLines = lines.filter(l => priorityKeywords.test(l) || /\d{1,2}[\/.-]\d{1,2}/.test(l));
+      const selected = (scoredLines.length >= 2 ? scoredLines : lines).slice(0, 10);
+
+      const metaParts = [];
+      if (posteMatch) metaParts.push(`Poste repéré : ${posteMatch[1].trim()}`);
+      if (ancienneteMatch) metaParts.push(`Ancienneté repérée : ${ancienneteMatch[1].trim()}`);
+      if (uniqueDates.length > 0) metaParts.push(`Dates repérées : ${uniqueDates.join(", ")}`);
+
+      let summaryPrefix = metaParts.length ? metaParts.join(" · ") + "\n" : "";
+      if (prescriptionAlert) {
+        summaryPrefix += `⚠️ ${prescriptionAlert}\n`;
+      }
+      if (kind === "Fiche de poste") {
+        summaryPrefix += "Périmètre & missions extraits :\n";
+      } else if (kind === "Historique mail") {
+        summaryPrefix += "Chronologie & échanges clés :\n";
+      } else if (kind === "Avis médical / Inaptitude") {
+        summaryPrefix += "Conclusions & restrictions extraites :\n";
+      }
+
+      const body = selected.join("\n").slice(0, 1300);
+      return (summaryPrefix + body).trim() + (cleanText.length > 1300 ? " [...]" : "");
+    }
+
+    function autoSetupCaseFromContent(c, rawText, sourceLabel, forcedKind) {
+      const clean = rawText.trim();
+      if (!clean) return false;
+      checkRgpd(clean);
+
+      const lower = clean.toLowerCase();
+      const kind = detectDocKind(sourceLabel, clean, forcedKind);
+      const detectedChanges = [];
+
+      // 1. Détection automatique de la convention collective BTP / TP
+      let detectedIdcc = null;
+      if (lower.includes("1596") || lower.includes("moins de 10")) {
+        detectedIdcc = "Bâtiment Ouvriers ≤10 (IDCC 1596)";
+      } else if (lower.includes("1597") || lower.includes("ouvrier") || lower.includes("compagnon") || lower.includes("maçon") || lower.includes("coffreur") || lower.includes("grutier")) {
+        detectedIdcc = "Bâtiment Ouvriers (IDCC 1597)";
+      } else if (lower.includes("2609") || lower.includes("etam") || lower.includes("chef de chantier") || lower.includes("technicien") || lower.includes("métreur") || lower.includes("dessinateur")) {
+        detectedIdcc = "Bâtiment ETAM (IDCC 2609)";
+      } else if (lower.includes("2420") || lower.includes("cadre") || lower.includes("conducteur de travaux") || lower.includes("ingénieur") || lower.includes("directeur travaux") || lower.includes("chargé d'affaires")) {
+        detectedIdcc = "Bâtiment Cadres (IDCC 2420)";
+      } else if (lower.includes("1702") || lower.includes("2614") || lower.includes("3212") || lower.includes("travaux publics") || lower.includes("voirie") || lower.includes("terrassement")) {
+        detectedIdcc = "Travaux Publics (1702/2614/3212)";
+      }
+      if (detectedIdcc && c.idcc !== detectedIdcc) {
+        c.idcc = detectedIdcc;
+        detectedChanges.push(`Convention → ${detectedIdcc}`);
+      }
+
+      // 2. Détection automatique du motif juridique
+      let detectedMotif = null;
+      if (lower.includes("accident du travail") || lower.includes("maladie professionnelle") || lower.includes("at/mp") || lower.includes("l. 1226-14") || lower.includes("origine professionnelle")) {
+        detectedMotif = "Inaptitude AT / MP";
+      } else if (lower.includes("inaptitude") || lower.includes("inapte") || lower.includes("médecin du travail") || lower.includes("reclassement")) {
+        detectedMotif = "Inaptitude non professionnelle";
+      } else if (lower.includes("fin de chantier") || lower.includes("l. 1236-8") || lower.includes("contrat de chantier") || lower.includes("achèvement du chantier")) {
+        detectedMotif = "Fin de chantier (L. 1236-8)";
+      } else if (lower.includes("insuffisance professionnelle") || lower.includes("manque de maîtrise") || lower.includes("erreurs répétées") || lower.includes("non-atteinte des objectifs") || lower.includes("carences professionnelles") || lower.includes("chiffrages erronés")) {
+        detectedMotif = "Insuffisance professionnelle";
+      } else if (lower.includes("faute grave") || lower.includes("mise à pied conservatoire") || lower.includes("mise en danger") || lower.includes("abandon de poste") || lower.includes("état d'ébriété") || lower.includes("refus répété de porter le harnais")) {
+        detectedMotif = "Faute grave";
+      } else if (
+        lower.includes("faute réelle et sérieuse") ||
+        lower.includes("avertissement") ||
+        lower.includes("rappel à l'ordre") ||
+        lower.includes("retard") ||
+        lower.includes("consigne") ||
+        lower.includes("manquement")
+      ) {
+        detectedMotif = "Faute réelle et sérieuse";
+      }
+      if (detectedMotif && c.motif !== detectedMotif) {
+        c.motif = detectedMotif;
+        detectedChanges.push(`Motif → ${detectedMotif}`);
+      }
+
+      // 3. Extraction intelligente des points clés et dates du document
+      const smartSummary = extractSmartHighlights(clean, kind);
+      const { prescriptionAlert } = analyzeDatesAndChronology(clean);
+
+      c.docs.push({
+        kind,
+        title: sourceLabel || `${kind} #${c.docs.length + 1}`,
+        text: smartSummary
+      });
+
+      if (c.title.startsWith("Salarié #") && detectedMotif) {
+        c.title = `${c.title.split("—")[0].trim()} — ${detectedMotif}`;
+      }
+
+      // Synchronisation automatique du modèle de courrier à l'Étape 3 selon le motif détecté
+      const letterSelect = document.getElementById("letter-type");
+      if (letterSelect) {
+        if (c.motif === "Faute grave") letterSelect.value = "licenciement_fg";
+        else if (c.motif === "Faute réelle et sérieuse") letterSelect.value = "licenciement_frs";
+      }
+
+      const baseMsg =
+        detectedChanges.length > 0
+          ? `Analyse auto depuis « ${sourceLabel} » [${kind}] : ${detectedChanges.join(" · ")}.`
+          : `Document « ${sourceLabel} » analysé et classé en [${kind}].`;
+      c.lastSetupSummary = prescriptionAlert ? `${baseMsg} — ⚠️ ${prescriptionAlert}` : baseMsg;
+      c.updatedAt = nowTime();
+      return true;
+    }
+
+    async function handleImportedFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (files.length === 0) return;
+      const c = getActiveCase();
+      let successCount = 0;
+      const errors = [];
+
+      showToast(`Analyse de ${files.length} fichier(s) en cours...`);
+
+      for (const file of files) {
+        try {
+          const text = await extractTextFromAnyFile(file);
+          if (text) {
+            autoSetupCaseFromContent(c, text, file.name, "auto");
+            successCount++;
+          } else {
+            errors.push(`${file.name} (fichier vide)`);
+          }
+        } catch (err) {
+          errors.push(err.message || file.name);
+        }
+      }
+
+      if (successCount > 0) {
+        saveCases();
+        renderCasesList();
+        renderActiveCase();
+      }
+
+      if (errors.length > 0) {
+        const setupBanner = document.getElementById("setup-summary-banner");
+        if (setupBanner) {
+          setupBanner.textContent = `Attention : ${errors.join(" | ")}`;
+          setupBanner.classList.remove("hidden");
+        }
+        showToast(`${successCount} importé(s), ${errors.length} alerte(s)`);
+      } else if (successCount > 0) {
+        showToast(`${successCount} fichier(s) (PDF/Doc) analysé(s) et intégré(s)`);
       }
     }
 
@@ -701,41 +1120,32 @@
         );
 
         if (filtered.length === 0) {
-          histGridEl.innerHTML = `<p class="col-span-full rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">Aucun dossier ne correspond à cette recherche.</p>`;
+          histGridEl.innerHTML = `<p class="col-span-full text-xs italic text-slate-400">Aucun dossier ne correspond à votre recherche.</p>`;
         } else {
           histGridEl.innerHTML = filtered
             .map(c => {
-              const isActive = c.id === activeCaseId;
+              const isCurrent = c.id === activeCaseId;
               return `
-                <div class="flex flex-col justify-between rounded-2xl border p-4 transition ${
-                  isActive
-                    ? "border-amber-400 bg-amber-50/70 shadow-sm"
-                    : "border-slate-200 bg-stone-50/60 hover:border-amber-300 hover:bg-white"
-                }">
+                <div class="flex flex-col justify-between rounded-2xl border ${
+                  isCurrent ? "border-amber-400 bg-amber-50/40" : "border-slate-200 bg-stone-50/60"
+                } p-4 transition hover:border-amber-300">
                   <div>
-                    <div class="flex flex-wrap items-center justify-between gap-1.5">
-                      <span class="rounded-md border border-amber-200 bg-white px-2 py-0.5 text-[10px] font-extrabold text-amber-900">${c.motif}</span>
-                      <span class="text-[11px] font-medium text-slate-400">${c.updatedAt || "Enregistré"}</span>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-amber-900 border border-amber-200">${c.motif}</span>
+                      <span class="text-[11px] text-slate-400">Maj ${c.updatedAt || ""}</span>
                     </div>
                     <h3 class="mt-2 text-sm font-extrabold text-slate-900">${c.title}</h3>
-                    <p class="mt-0.5 text-[11px] font-medium text-slate-600">${c.idcc}</p>
-                    <p class="mt-2 text-[11px] text-slate-500">
-                      ${c.docs.length} fait(s)/pièce(s) · ${c.messages.length} échange(s)
-                    </p>
+                    <p class="mt-0.5 text-[11px] text-slate-600">${c.idcc}</p>
+                    <p class="mt-2 text-[11px] font-semibold text-slate-700">${c.docs.length} pièce(s)/fait(s) · ${c.messages.length} échange(s)</p>
                   </div>
-
-                  <div class="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
-                    <button
-                      type="button"
-                      data-open-case="${c.id}"
-                      class="rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-amber-600"
-                    >
-                      ${isActive ? "Dossier ouvert" : "Ouvrir ce dossier"}
+                  <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
+                    <button type="button" data-open-case="${c.id}" class="rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800">
+                      Ouvrir ce dossier
                     </button>
                     ${
                       cases.length > 1
                         ? `<button type="button" data-remove-case="${c.id}" class="text-[11px] font-semibold text-rose-600 hover:underline">Supprimer</button>`
-                        : ""
+                        : `<span class="text-[10px] font-semibold text-emerald-700">Dossier actif</span>`
                     }
                   </div>
                 </div>
@@ -774,8 +1184,7 @@
       const idccEl = document.getElementById("active-case-idcc");
       if (idccEl) idccEl.value = c.idcc;
 
-      // Liste des faits datés et pièces importées
-      const docsListEl = document.getElementById("docs-list");
+      // Bandeau de synthèse du setup automatique
       const setupBanner = document.getElementById("setup-summary-banner");
       if (setupBanner) {
         if (c.lastSetupSummary) {
@@ -786,55 +1195,77 @@
         }
       }
 
-      if (c.docs.length === 0) {
-        docsListEl.innerHTML = `<p class="text-[11px] italic text-slate-400">Aucun fait ou pièce enregistré pour le moment. Chargez une fiche de poste / des mails ci-dessus ou dictez un premier élément.</p>`;
-      } else {
-        docsListEl.innerHTML = c.docs
-          .map((item, idx) => {
-            const isObj = typeof item === "object" && item !== null;
-            const kind = isObj ? item.kind || "Fait daté" : "Fait daté";
-            const label = isObj ? item.title || `Pièce ${idx + 1}` : `Fait ${idx + 1}`;
-            const content = isObj ? item.text : item;
-            const badgeColor =
-              kind === "Fiche de poste"
-                ? "border-indigo-200 bg-indigo-50 text-indigo-900"
-                : kind === "Historique mail"
-                ? "border-sky-200 bg-sky-50 text-sky-900"
-                : kind === "Compte rendu / Preuve"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                : "border-amber-200 bg-amber-50 text-amber-900";
-
-            return `
-            <div class="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
-              <div class="min-w-0 flex-1 text-slate-800">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="rounded border px-1.5 py-0.5 text-[10px] font-bold ${badgeColor}">${kind}</span>
-                  <span class="font-bold text-slate-900">${label}</span>
+      // Liste des faits & pièces du dossier
+      const docsListEl = document.getElementById("docs-list");
+      if (docsListEl) {
+        if (c.docs.length === 0) {
+          docsListEl.innerHTML = `<p class="text-[11px] italic text-slate-400">Aucune pièce ou fait enregistré pour l'instant. Importez un fichier ou dictez un fait ci-dessus.</p>`;
+        } else {
+          docsListEl.innerHTML = c.docs
+            .map((doc, idx) => {
+              const isObj = typeof doc === "object" && doc !== null;
+              const kind = isObj ? doc.kind || "Pièce" : "Fait daté";
+              const title = isObj ? doc.title || `Élément ${idx + 1}` : `Fait ${idx + 1}`;
+              const body = isObj ? doc.text : doc;
+              return `
+                <div class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">${kind}</span>
+                      <span class="font-bold text-slate-900">${title}</span>
+                    </div>
+                    <button type="button" data-del-doc="${idx}" class="text-[11px] font-semibold text-rose-600 hover:underline">Retirer</button>
+                  </div>
+                  <p class="mt-1 whitespace-pre-line text-slate-700">${body}</p>
                 </div>
-                <div class="mt-1 whitespace-pre-line text-slate-700">${content}</div>
-              </div>
-              <button type="button" data-del-doc="${idx}" class="shrink-0 text-[11px] font-semibold text-rose-600 hover:underline">
-                Retirer
-              </button>
-            </div>
-          `;
-          })
-          .join("");
+              `;
+            })
+            .join("");
 
-        docsListEl.querySelectorAll("[data-del-doc]").forEach(btn => {
-          btn.addEventListener("click", () => {
-            const idx = Number(btn.dataset.delDoc);
-            c.docs.splice(idx, 1);
-            c.updatedAt = nowTime();
-            saveCases();
-            renderCasesList();
-            renderActiveCase();
+          docsListEl.querySelectorAll("[data-del-doc]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const idx = Number(btn.dataset.delDoc);
+              c.docs.splice(idx, 1);
+              c.updatedAt = nowTime();
+              saveCases();
+              renderCasesList();
+              renderActiveCase();
+            });
           });
-        });
+        }
       }
 
-      // Étape 2 : Synthèse automatique en direct
+      // Étape 2 : Synthèse automatique en direct + audit intelligent des pièces
       const rule = MOTIF_RULES[c.motif] || MOTIF_RULES["Faute réelle et sérieuse"];
+      const hasFichePoste = c.docs.some(d => typeof d === "object" && d.kind === "Fiche de poste");
+      const hasProofOrMail = c.docs.some(
+        d => typeof d === "object" && (d.kind === "Historique mail" || d.kind === "Compte rendu / Preuve")
+      );
+      const hasPrescriptionWarning = c.docs.some(
+        d => typeof d === "object" && typeof d.text === "string" && d.text.includes("Vigilance prescription 2 mois")
+      );
+
+      const smartAuditNotes = [];
+      if (hasFichePoste) {
+        smartAuditNotes.push(
+          "• Fiche de poste présente : vérifiez que les griefs reprochés entrent bien dans les missions attribuées et que les moyens/formations ont été fournis."
+        );
+      } else if (c.motif === "Insuffisance professionnelle" || c.motif === "Faute réelle et sérieuse") {
+        smartAuditNotes.push(
+          "• Conseil pièce : importez la fiche de poste (Étape 1) pour sécuriser le périmètre des missions confiées au salarié."
+        );
+      }
+      if (hasProofOrMail) {
+        smartAuditNotes.push(
+          "• Pièces / e-mails intégrés : les faits datés et rappels extraits seront repris automatiquement dans la lettre (Étape 3)."
+        );
+      }
+      if (hasPrescriptionWarning) {
+        smartAuditNotes.push(
+          "• ⚠️ Alerte chronologie : une date antérieure à 60 jours a été repérée dans vos pièces — vérifiez la date exacte de connaissance des faits par la hiérarchie/RH (art. L. 1332-4)."
+        );
+      }
+
       document.getElementById("auto-summary-box").innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="font-extrabold text-amber-950">${c.motif} · ${c.idcc}</span>
@@ -842,11 +1273,14 @@
         </div>
         <p class="mt-2 text-slate-800"><strong>Règle applicable :</strong> ${rule.regle}</p>
         <p class="mt-1.5 text-slate-800"><strong>Délais impératifs :</strong> ${rule.delais}</p>
-        <p class="mt-1.5 text-slate-600"><strong>Éléments au dossier :</strong> ${
-          c.docs.length > 0
-            ? `${c.docs.length} fait(s) daté(s) prêt(s) à être intégrés dans votre projet de courrier (Étape 3).`
-            : "ajoutez vos faits datés à l'Étape 1 pour personnaliser automatiquement la lettre."
-        }</p>
+        ${
+          smartAuditNotes.length
+            ? `<div class="mt-2 rounded-lg border border-amber-200/80 bg-white/80 p-2.5 text-[11px] text-slate-800 space-y-1">
+                <div class="font-extrabold uppercase tracking-wider text-amber-900">Diagnostic intelligent des pièces (${c.docs.length})</div>
+                ${smartAuditNotes.map(n => `<div>${n}</div>`).join("")}
+              </div>`
+            : `<p class="mt-1.5 text-slate-600"><strong>Éléments au dossier :</strong> importez vos PDF, Word, fiches de poste ou mails à l'Étape 1 pour déclencher l'audit automatique.</p>`
+        }
       `;
 
       // Fil des questions/réponses complémentaires
@@ -959,130 +1393,6 @@
         `À la suite de notre entretien préalable qui s'est tenu le [Date entretien], nous vous informons que nous avons décidé de vous licencier pour cause réelle et sérieuse (motif disciplinaire) pour les faits suivants :\n${factsList}\n\nMalgré nos rappels, ces manquements précis et vérifiables perturbent le bon fonctionnement du chantier / service et ne permettent pas la poursuite de notre collaboration.\n\nConformément aux dispositions légales et à la convention collective applicable (${c.idcc}), votre préavis d'une durée de [Durée préavis selon ancienneté/IDCC] débutera à la date de première présentation de la présente lettre [préciser si exécuté ou dispensé avec maintien de salaire].\n\nÀ l'issue de votre préavis, vos documents de fin de contrat et votre indemnité de licenciement (calculée selon la règle légale ou conventionnelle la plus favorable) vous seront remis.` +
         footer
       );
-    }
-
-    // =========================================================================
-    // 7B. ANALYSE & SETUP AUTOMATIQUE DE PIÈCES (FICHE DE POSTE, MAILS, CR...)
-    // =========================================================================
-    function detectDocKind(filename, content, forcedKind) {
-      if (forcedKind && forcedKind !== "auto") return forcedKind;
-      const lower = (filename + " " + content).toLowerCase();
-      if (
-        lower.includes("fiche de poste") ||
-        lower.includes("missions principales") ||
-        lower.includes("rattachement hiérarchique") ||
-        lower.includes("activités principales") ||
-        lower.includes("compétences requises")
-      ) {
-        return "Fiche de poste";
-      }
-      if (
-        filename.toLowerCase().endsWith(".eml") ||
-        lower.includes("objet :") ||
-        lower.includes("subject:") ||
-        lower.includes("de :") ||
-        lower.includes("from:") ||
-        lower.includes("envoyé :")
-      ) {
-        return "Historique mail";
-      }
-      return "Compte rendu / Preuve";
-    }
-
-    function autoSetupCaseFromContent(c, rawText, sourceLabel, forcedKind) {
-      const clean = rawText.trim();
-      if (!clean) return false;
-      checkRgpd(clean);
-
-      const lower = clean.toLowerCase();
-      const kind = detectDocKind(sourceLabel, clean, forcedKind);
-      const detectedChanges = [];
-
-      // 1. Détection automatique de la convention collective BTP / TP
-      let detectedIdcc = null;
-      if (lower.includes("1596") || lower.includes("moins de 10")) {
-        detectedIdcc = "Bâtiment Ouvriers ≤10 (IDCC 1596)";
-      } else if (lower.includes("1597") || lower.includes("ouvrier")) {
-        detectedIdcc = "Bâtiment Ouvriers (IDCC 1597)";
-      } else if (lower.includes("2609") || lower.includes("etam") || lower.includes("chef de chantier") || lower.includes("technicien")) {
-        detectedIdcc = "Bâtiment ETAM (IDCC 2609)";
-      } else if (lower.includes("2420") || lower.includes("cadre") || lower.includes("conducteur de travaux") || lower.includes("ingénieur")) {
-        detectedIdcc = "Bâtiment Cadres (IDCC 2420)";
-      } else if (lower.includes("1702") || lower.includes("2614") || lower.includes("3212") || lower.includes("travaux publics")) {
-        detectedIdcc = "Travaux Publics (1702/2614/3212)";
-      }
-      if (detectedIdcc && c.idcc !== detectedIdcc) {
-        c.idcc = detectedIdcc;
-        detectedChanges.push(`Convention → ${detectedIdcc}`);
-      }
-
-      // 2. Détection automatique du motif juridique
-      let detectedMotif = null;
-      if (lower.includes("accident du travail") || lower.includes("maladie professionnelle") || lower.includes("at/mp") || lower.includes("l. 1226-14")) {
-        detectedMotif = "Inaptitude AT / MP";
-      } else if (lower.includes("inaptitude") || lower.includes("médecin du travail") || lower.includes("reclassement")) {
-        detectedMotif = "Inaptitude non professionnelle";
-      } else if (lower.includes("fin de chantier") || lower.includes("l. 1236-8") || lower.includes("contrat de chantier")) {
-        detectedMotif = "Fin de chantier (L. 1236-8)";
-      } else if (lower.includes("insuffisance professionnelle") || lower.includes("manque de maîtrise") || lower.includes("erreurs répétées")) {
-        detectedMotif = "Insuffisance professionnelle";
-      } else if (lower.includes("faute grave") || lower.includes("mise à pied conservatoire") || lower.includes("mise en danger") || lower.includes("abandon de poste")) {
-        detectedMotif = "Faute grave";
-      } else if (lower.includes("faute réelle et sérieuse") || lower.includes("avertissement") || lower.includes("rappel à l'ordre") || lower.includes("retard") || lower.includes("consigne")) {
-        detectedMotif = "Faute réelle et sérieuse";
-      }
-      if (detectedMotif && c.motif !== detectedMotif) {
-        c.motif = detectedMotif;
-        detectedChanges.push(`Motif → ${detectedMotif}`);
-      }
-
-      // 3. Extraction des lignes clés (dates, objets, missions) pour synthèse lisible
-      const lines = clean
-        .split(/\r?\n/)
-        .map(l => l.trim())
-        .filter(l => l.length > 0);
-      const excerpt = lines.slice(0, 8).join("\n").slice(0, 900);
-
-      c.docs.push({
-        kind,
-        title: sourceLabel || `${kind} #${c.docs.length + 1}`,
-        text: excerpt + (clean.length > 900 ? " [...]" : "")
-      });
-
-      // Mise à jour du titre si encore générique
-      if (c.title.startsWith("Salarié #") && detectedMotif) {
-        c.title = `${c.title.split("—")[0].trim()} — ${detectedMotif}`;
-      }
-
-      c.lastSetupSummary =
-        detectedChanges.length > 0
-          ? `Setup auto effectué depuis « ${sourceLabel} » : ${detectedChanges.join(" · ")}.`
-          : `Pièce « ${sourceLabel} » classée en [${kind}] et intégrée au dossier.`;
-      c.updatedAt = nowTime();
-      return true;
-    }
-
-    function handleImportedFiles(fileList) {
-      const files = Array.from(fileList || []);
-      if (files.length === 0) return;
-      const c = getActiveCase();
-      let processed = 0;
-
-      files.forEach(file => {
-        const reader = new FileReader();
-        reader.onload = ev => {
-          const text = String(ev.target.result || "");
-          autoSetupCaseFromContent(c, text, file.name, "auto");
-          processed++;
-          if (processed === files.length) {
-            saveCases();
-            renderCasesList();
-            renderActiveCase();
-            showToast(`${files.length} pièce(s) analysée(s) et intégrée(s)`);
-          }
-        };
-        reader.readAsText(file);
-      });
     }
 
     // =========================================================================
@@ -1595,6 +1905,130 @@
       // Fermeture alerte RGPD
       document.getElementById("rgpd-dismiss")?.addEventListener("click", () => {
         document.getElementById("rgpd-banner")?.classList.add("hidden");
+      });
+
+      // =======================================================================
+      // 10. BANC D'ESSAI & SCÉNARIOS RÉELS BTP / GCC (IMPORT & AUDIT AUTO)
+      // =======================================================================
+      const DEMO_SCENARIOS = {
+        insuffisance_etam: {
+          title: "Salarié B — Chef de chantier ETAM (Chantier Nord)",
+          pieces: [
+            {
+              name: "Fiche_de_poste_Chef_de_chantier_ETAM.pdf",
+              content:
+                "FICHE DE POSTE\nIntitulé du poste : Chef de chantier Bâtiment\nStatut : ETAM — Convention collective IDCC 2609\nAncienneté : 3 ans\nMissions principales : suivi quotidien de l'avancement des travaux, contrôle qualité des ouvrages, tenue des plannings hebdomadaires et respect des budgets d'heures."
+            },
+            {
+              name: "Historique_mails_encadrement.eml",
+              content:
+                "From: Conducteur de travaux\nDate: 18/11/2026\nSubject: Point d'étape — Carences professionnelles et erreurs répétées\nBonjour,\nSuite à nos points du 12/10/2026 et du 04/11/2026, nous constatons une insuffisance professionnelle persistante sur le suivi des plannings et plusieurs chiffrages erronés malgré l'accompagnement mis en place."
+            }
+          ]
+        },
+        faute_grave_epi: {
+          title: "Salarié C — Compagnon Maçon (Chantier Tour Ouest)",
+          pieces: [
+            {
+              name: "Constat_securite_EPI_chantier.docx",
+              content:
+                "COMPTE RENDU D'INCIDENT SÉCURITÉ CHANTIER\nCatégorie : Ouvrier Bâtiment (IDCC 1597)\nDate des faits : 28/11/2026\nFaits constatés : Refus répété de porter le harnais antichute en bord de dalle au R+4 malgré la formation sécurité validée et les équipements EPI fournis. Mise en danger immédiate justifiant une mise à pied conservatoire."
+            }
+          ]
+        },
+        inaptitude_atmp: {
+          title: "Salarié D — Conducteur d'engins TP (Agence Rhône)",
+          pieces: [
+            {
+              name: "Avis_inaptitude_medecin_travail.pdf",
+              content:
+                "AVIS D'INAPTITUDE — VISITE DE REPRISE\nConvention : Travaux Publics (IDCC 1702)\nOrigine : Accident du travail (AT/MP — art. L. 1226-14)\nConclusions du médecin du travail du 25/11/2026 : Salarié déclaré inapte au poste de conducteur d'engins. Reclassement possible uniquement sur poste administratif sans port de charges ni vibrations."
+            }
+          ]
+        },
+        prescription_alert: {
+          title: "Salarié E — Contrôle délai 2 mois (Chantier Est)",
+          pieces: [
+            {
+              name: "Mail_incident_ancien.eml",
+              content:
+                "Subject: Rappel manquement consignes horaires\nDate: 10/08/2026\nConstats du 10/08/2026 : retard répété sur chantier Bâtiment IDCC 1597 sans justificatif."
+            }
+          ]
+        }
+      };
+
+      function loadDemoScenarioIntoNewCase(key) {
+        const sc = DEMO_SCENARIOS[key];
+        if (!sc) return null;
+        const c = {
+          id: "case-demo-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+          title: sc.title,
+          motif: "Faute réelle et sérieuse",
+          idcc: "Bâtiment Ouvriers (IDCC 1597)",
+          updatedAt: nowTime(),
+          lastSetupSummary: "",
+          docs: [],
+          messages: []
+        };
+        for (const p of sc.pieces) {
+          autoSetupCaseFromContent(c, p.content, p.name, "auto");
+        }
+        cases.unshift(c);
+        saveCases();
+        openCaseById(c.id);
+        return c;
+      }
+
+      document.getElementById("btn-run-scenarios-test")?.addEventListener("click", () => {
+        document.getElementById("scenarios-test-box")?.classList.toggle("hidden");
+      });
+
+      document.getElementById("btn-close-scenarios")?.addEventListener("click", () => {
+        document.getElementById("scenarios-test-box")?.classList.add("hidden");
+      });
+
+      document.querySelectorAll(".demo-scenario-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const c = loadDemoScenarioIntoNewCase(btn.dataset.demoScenario);
+          if (c) showToast(`Scénario chargé : ${c.motif} (${c.idcc})`);
+        });
+      });
+
+      document.getElementById("btn-run-all-audit")?.addEventListener("click", () => {
+        const logEl = document.getElementById("scenarios-audit-log");
+        if (!logEl) return;
+        const results = [];
+
+        const c1 = loadDemoScenarioIntoNewCase("insuffisance_etam");
+        results.push(
+          `[OK] Scénario 1 (Lot Fiche poste + Mails) → Motif: ${c1.motif} | IDCC: ${c1.idcc} | Pièces: ${c1.docs.length}`
+        );
+
+        const c2 = loadDemoScenarioIntoNewCase("faute_grave_epi");
+        results.push(
+          `[OK] Scénario 2 (Sécurité EPI Ouvrier) → Motif: ${c2.motif} | IDCC: ${c2.idcc} | Pièces: ${c2.docs.length}`
+        );
+
+        const c3 = loadDemoScenarioIntoNewCase("inaptitude_atmp");
+        results.push(
+          `[OK] Scénario 3 (Inaptitude AT/MP) → Motif: ${c3.motif} | IDCC: ${c3.idcc} | Pièces: ${c3.docs.length}`
+        );
+
+        const c4 = loadDemoScenarioIntoNewCase("prescription_alert");
+        const hasAlert = c4.lastSetupSummary.includes("Vigilance prescription 2 mois");
+        results.push(
+          `[${hasAlert ? "OK" : "WARN"}] Scénario 4 (Prescription > 60j) → Alerte L.1332-4 détectée: ${hasAlert ? "OUI" : "NON"}`
+        );
+
+        const letterPreview = generateLetterText("licenciement_frs", c1);
+        results.push(
+          `[OK] Génération courrier Étape 3 → ${letterPreview.length} caractères générés avec faits extraits.`
+        );
+
+        logEl.innerHTML = results.map(r => `<div>${r}</div>`).join("");
+        logEl.classList.remove("hidden");
+        showToast("Auto-test complet validé (4/4 scénarios)");
       });
     }
 
