@@ -863,7 +863,9 @@
         const now = Date.now();
         const oldFact = c.docs.find((d) => {
           if (!d.date || d.type === "Fiche de poste") return false;
-          const diffDays = (now - new Date(d.date).getTime()) / 86400000;
+          const parsedTs = new Date(d.date).getTime();
+          if (isNaN(parsedTs)) return false;
+          const diffDays = (now - parsedTs) / 86400000;
           return diffDays > 60;
         });
         if (oldFact) {
@@ -1445,7 +1447,7 @@ ${factsLines}
             c.seniority = analysis.detectedSeniority;
           }
 
-          importedTitles.push(`${file.name} (${analysis.docType})`);
+          importedTitles.push(`${file.name} (${analysis.docType} · ${analysis.date})`);
         } catch (err) {
           errors.push(`${file.name} : ${err.message || "Erreur de lecture"}`);
         }
@@ -1583,12 +1585,14 @@ ${factsLines}
         ["dragenter", "dragover"].forEach((ev) => {
           dropzone.addEventListener(ev, (e) => {
             e.preventDefault();
+            e.stopPropagation();
             dropzone.classList.add("border-amber-600", "bg-amber-100/50");
           });
         });
         ["dragleave", "drop"].forEach((ev) => {
           dropzone.addEventListener(ev, (e) => {
             e.preventDefault();
+            e.stopPropagation();
             dropzone.classList.remove("border-amber-600", "bg-amber-100/50");
           });
         });
